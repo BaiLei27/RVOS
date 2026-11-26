@@ -1,8 +1,12 @@
 ---
 # ^\s*bugprone-[^\s]*.*\n?
 # update:24/10/13/23:42  version: 24-10-13.01
+# update:26-10-27-00:58 clang-23.1.3
+# update:26-11-16-16:30 [zte]
 Checks: '-*,
         bugprone*,
+        -bugprone-signed-bitwise,
+        -bugprone-tagged-union-member-count,
         -bugprone-argument-comment,
         -bugprone-crtp-constructor-accessibility,
         -bugprone-dynamic-static-initializers,
@@ -69,6 +73,7 @@ Checks: '-*,
         -cppcoreguidelines-pro-type-union-access,
         -cppcoreguidelines-pro-type-vararg,
         -cppcoreguidelines-special-member-functions,
+        -cppcoreguidelines-pro-bounds-avoid-unchecked-container-access
 
         google-build-namespaces,
         google-build-using-namespace,
@@ -112,13 +117,14 @@ Checks: '-*,
 
         performance-avoid-endl,
         performance-enum-size,
-        performance-faster-string-find,
+        performance-prefer-single-char-overloads,
         performance-inefficient-algorithm,
         performance-inefficient-string-concatenation,
         performance-noexcept-move-constructor,
         performance-unnecessary-value-param,
 
         readability*,
+        -readability-trailing-comma,
         -readability-avoid-unconditional-preprocessor-if,
         -readability-container-size-empty,
         -readability-container-contains,
@@ -149,34 +155,49 @@ FormatStyle: 'file'
 UseColor: 'true'
 CheckOptions:
   # 易出错代码结构 (Bugprone)
+  bugprone-signed-bitwise.IgnorePositiveIntegerLiterals: 'true'
   bugprone-easily-swappable-parameters.QualifiersMix: 'true'
   bugprone-misplaced-widening-cast.CheckImplicitCasts: 'true'
 
   # C++核心指南(cppcoreguidelines)
+  cppcoreguidelines-avoid-non-const-global-variables.AllowInternalLinkage: 'true'
+  cppcoreguidelines-use-enum-class.IgnoreUnscopedEnumsInClasses: 'true'
   cppcoreguidelines-macro-usage.CheckCapsOnly: 'true'
   cppcoreguidelines-init-variables.MathHeader: '<cmath>'
   cppcoreguidelines-rvalue-reference-param-not-moved.IgnoreUnnamedParams: 'true'
   cppcoreguidelines-rvalue-reference-param-not-moved.IgnoreNonDeducedTemplateTypes: 'true'
-  cppcoreguidelines-pro-bounds-pointer-arithmetic.AllowIncrementDecrementOperators: 'true'
 
   # 现代化(Modernize)
   modernize-use-override.IgnoreDestructors: 'true'
 
   # 可读性(Readability)
+  readability-implicit-bool-conversion.AllowPointerConditions: 'true'
+  readability-implicit-bool-conversion.AllowLogicalOperatorConversion: 'true'
+  readability-implicit-bool-conversion.UseUpperCaseLiteralSuffix: 'true'
+
   readability-identifier-length.IgnoredVariableNames: '^[abcijkmnpxyz]$'
   readability-identifier-length.MinimumParameterNameLength: '2'
   readability-identifier-length.MinimumVariableNameLength: '2'
   readability-braces-around-statements.ShortStatementLines: '2'
 
+  readability-identifier-naming.MemberSuffix: '_'
+  readability-identifier-naming.ClassConstexprCase: 'UPPER_CASE'
+  readability-identifier-naming.IgnoreMainLikeFunctions: 'true'
+  readability-identifier-naming.AllowTrailingUnderscore: true
   readability-identifier-naming.AbstractClassCase: 'CamelCase'
   readability-identifier-naming.AbstractClassPrefix: 'I'
   readability-identifier-naming.ClassCase: 'CamelCase'
   readability-identifier-naming.ConstexprFunctionCase: 'UPPER_CASE'
+  readability-identifier-naming.GlobalConstexprVariableCase: 'UPPER_CASE'
   readability-identifier-naming.ConstantCase: 'UPPER_CASE'
   readability-identifier-naming.EnumCase: 'CamelCase'
+  readability-identifier-naming.GlobalConstexprVariablePrefix: 'G_'
   readability-identifier-naming.GlobalConstantPrefix: 'G_'
   # readability-identifier-naming.GlobalFunctionCase: 'CamelCase'
   readability-identifier-naming.GlobalVariablePrefix: 'g_'
+  readability-identifier-naming.LocalConstantPointerCase: 'UPPER_CASE'
+  # readability-identifier-naming.LocalConstantPointerPrefix: 'P_'
+  # readability-identifier-naming.LocalConstexprVariableCase: 'UPPER_CASE'
   readability-identifier-naming.LocalPointerCase: 'CamelCase'
   readability-identifier-naming.LocalPointerPrefix: 'p'
   readability-identifier-naming.NamespaceCase: 'camelBack'
@@ -192,14 +213,14 @@ CheckOptions:
   readability-identifier-naming.PublicMemberCase: 'camelBack'
   readability-identifier-naming.PublicMemberSuffix: '_'
   readability-identifier-naming.PublicMethodCase: 'CamelCase'
+  readability-identifier-naming.StaticConstexprVariablePrefix: 'S_'
+  readability-identifier-naming.StaticConstantPrefix: 'S_'
   readability-identifier-naming.StaticVariablePrefix: 's_'
   readability-identifier-naming.StructCase: 'CamelCase'
   readability-identifier-naming.UnionCase: 'CamelCase'
-  # readability-identifier-naming.TypeAliasCase: 'camelBack'
+  readability-identifier-naming.TypeAliasCase: 'camelBack'
   readability-identifier-naming.TypeAliasSuffix: '_u'
   readability-identifier-naming.VariableCase: 'camelBack'
-
-  readability-implicit-bool-conversion.AllowPointerConditions: 'true'
 
   # 杂项(Miscellaneous)
   misc-include-cleaner.MissingIncludes: 'false'
