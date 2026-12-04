@@ -144,6 +144,10 @@ public:
     int SetConfig(const drv::uart::Config &cfg);
     int GetConfig(drv::uart::Config &cfg) const;
 
+    void EnableRxIrq() noexcept;
+    void DisableIrq() noexcept;
+    void HandleIrq() noexcept;
+
     [[nodiscard]] ns16x50::Regs *GetRegs() const;
 
 private:
@@ -152,9 +156,12 @@ private:
     void setBaudRate();
     uint8_t buildLcr() const;
     uint16_t calcDivisor();
+    void restoreIer() noexcept;
 
     bool isRxReady() const;
     bool isTxEmpty() const;
+
+    bool RxIrqEnabled_ {};
 };
 
 static_assert(cep::SerialDevice<NS16550A>);

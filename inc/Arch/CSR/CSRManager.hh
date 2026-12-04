@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+
 #include <ISingleton.hpp>
 
 namespace arch::csr {
@@ -171,7 +172,7 @@ public:
 
     /* mepc <- entry, tp <- hartid, mret into S-mode. */
     [[noreturn]] void StartSupervisorMode(void (*pEntry)()) noexcept;
-    [[nodiscard]] static uint64_t Cpuid() noexcept;
+    [[nodiscard]] static uint64_t CPUid() noexcept;
 
     /** enable / disable S-mode interrupts (sstatus.SIE). */
     void EnableInterrupts() noexcept;
@@ -187,30 +188,30 @@ private:
     void setupPmp() noexcept;
     void delegateIrqExceptionToSupervisorMode() noexcept;
 
-    template <Reg Csr>
-    void writeCsr(uint64_t value) noexcept
+    template <Reg CSR>
+    void writeCSR(uint64_t value) noexcept
     {
-        __asm__ volatile("csrw %0, %1" : : "i"(static_cast<uint16_t>(Csr)), "r"(value) : "memory");
+        __asm__ volatile("csrw %0, %1" : : "i"(static_cast<uint16_t>(CSR)), "r"(value) : "memory");
     }
 
-    template <Reg Csr>
-    [[nodiscard]] uint64_t readCsr() noexcept
+    template <Reg CSR>
+    [[nodiscard]] uint64_t readCSR() noexcept
     {
         uint64_t value= 0;
-        __asm__ volatile("csrr %0, %1" : "=r"(value) : "i"(static_cast<uint16_t>(Csr)) : "memory");
+        __asm__ volatile("csrr %0, %1" : "=r"(value) : "i"(static_cast<uint16_t>(CSR)) : "memory");
         return value;
     }
 
-    template <Reg Csr>
-    void setCsrBits(uint64_t mask) noexcept
+    template <Reg CSR>
+    void setCSRBits(uint64_t mask) noexcept
     {
-        __asm__ volatile("csrrs zero, %0, %1" : : "i"(static_cast<uint16_t>(Csr)), "r"(mask) : "memory");
+        __asm__ volatile("csrrs zero, %0, %1" : : "i"(static_cast<uint16_t>(CSR)), "r"(mask) : "memory");
     }
 
-    template <Reg Csr>
-    void clearCsrBits(uint64_t mask) noexcept
+    template <Reg CSR>
+    void clearCSRBits(uint64_t mask) noexcept
     {
-        __asm__ volatile("csrrc zero, %0, %1" : : "i"(static_cast<uint16_t>(Csr)), "r"(mask) : "memory");
+        __asm__ volatile("csrrc zero, %0, %1" : : "i"(static_cast<uint16_t>(CSR)), "r"(mask) : "memory");
     }
 };
 

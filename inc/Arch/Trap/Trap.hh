@@ -10,10 +10,11 @@
 
 namespace arch::csr {
 class Manager;
-}
+} // namespace arch::csr
 
 namespace arch::trap {
 
+/// scause Exception Code when Interrupt=0 (Privileged ISA 1.13 Table).
 enum class SyncException : uint8_t {
     INST_ADDR_MISALIGNED = 0,
     INST_ACCESS_FAULT    = 1,
@@ -25,31 +26,44 @@ enum class SyncException : uint8_t {
     STORE_AMO_FAULT      = 7,
     ECALL_FROM_U_MODE    = 8,
     ECALL_FROM_S_MODE    = 9,
-    ECALL_FROM_M_MODE    = 11,
+    // 10–11 reserved in S-mode cause table
+    INST_PAGE_FAULT= 12,
+    LOAD_PAGE_FAULT= 13,
+    // 14 reserved
+    STORE_PAGE_FAULT= 15,
+    SOFTWARE_CHECK  = 18,
+    HARDWARE_ERROR  = 19,
 };
 
+/// scause Exception Code when Interrupt=1 (Privileged ISA 1.13 Table).
 enum class InterruptCause : uint8_t {
     SUPERVISOR_SOFTWARE= 1,
     SUPERVISOR_TIMER   = 5,
     SUPERVISOR_EXTERNAL= 9,
+    COUNTER_OVERFLOW   = 13,
 };
 
 class SupervisorTrap {
 public:
-    static SupervisorTrap &GetInstance() noexcept;
-    static SupervisorTrap &GetInstance(uint64_t hartid) noexcept;
+    /** Per-hart trap context (not a process-wide singleton). */
+    static SupervisorTrap &Current() noexcept;
+    static SupervisorTrap &ForHart(uint64_t hartId) noexcept;
 
     void OnTrap() noexcept;
     static void Init();
+
     static void SetTickHandler(void (*pHandler)() noexcept) noexcept;
+    static void SetIrqHandler(uint32_t irq, void (*pHandler)() noexcept) noexcept;
 
     [[nodiscard]] static std::string_view ExceptionName(uint64_t code) noexcept;
+    [[nodiscard]] static std::string_view InterruptName(uint64_t code) noexcept;
 
 private:
     static void setupVector() noexcept;
     uint64_t handleInterrupt(csr::Manager &csr) noexcept;
     uint64_t handleException() noexcept;
-    [[noreturn]] static void panic(const char *pMsg) noexcept;
+    void handleExternal() noexcept;
+    [[noreturn]] void panic(const char *pMsg) noexcept;
 
 private:
     /** scause: bit63 = interrupt, bits[62:0] = code */

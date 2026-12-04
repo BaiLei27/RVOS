@@ -42,6 +42,7 @@ int NS16550A::Init()
 
 void NS16550A::Deinit()
 {
+    RxIrqEnabled_= false;
     Regs_->ierDlm_.Write(0x00U);
     HasInit_= false;
 }
@@ -95,16 +96,72 @@ void NS16550A::applyUartConfig()
     this->calcDivisor();
     this->setBaudRate();
     Regs_->lcr_.Write(buildLcr()); // data bits, stop bits, parity, clear DLAB
-    Regs_->ierDlm_.Write(0x00);    // restore interrupts to default
+    restoreIer();
 
     using ns16x50::MCR;
-    uint8_t mcr= MCR::OP2 | MCR::RTS | MCR::DTR;
+    uint8_t mcr= MCR::OP2 | MCR::RTS | MCR::DTR; // OP2 required for IRQ output
 
     if(0x02 == Cfg_.flowControl_) {
         mcr|= MCR::AFCE; // auto flow control enable
     }
 
     Regs_->mcr_.Write(mcr);
+}
+
+void NS16550A::restoreIer() noexcept
+{
+    uint8_t ier= 0;
+    if(RxIrqEnabled_) {
+        ier|= ns16x50::IER::RXEN;
+    }
+    Regs_->ierDlm_.Write(ier);
+}
+
+void NS16550A::EnableRxIrq() noexcept
+{
+    RxIrqEnabled_= true;
+    if(HasInit_) {
+        restoreIer();
+    }
+}
+
+void NS16550A::DisableIrq() noexcept
+{
+    RxIrqEnabled_= false;
+    if(HasInit_) {
+        Regs_->ierDlm_.Write(0x00U);
+    }
+}
+
+void NS16550A::HandleIrq() noexcept
+{
+    // IIR bit0=1 => no pending; bits[3:1] encode the source.
+    const uint8_t Iir= Regs_->iirFcr_.Read();
+    if(0U != (Iir & 0x01U)) {
+        return;
+    }
+
+    switch((Iir >> 1) & 0x07U) {
+    case 0x02: // received data available
+    case 0x06: // character timeout
+        while(isRxReady()) {
+            const auto Ch= GetChar();
+            if(Ch.has_value()) {
+                PutChar(*Ch); // echo RX for bring-up
+            }
+        }
+        break;
+    case 0x03: // receiver line status
+        (void)Regs_->lsr_.Read();
+        break;
+    case 0x00: // modem status
+        (void)Regs_->msr_.Read();
+        break;
+    case 0x01: // THRE — TX IRQ not enabled
+        break;
+    default:
+        break;
+    }
 }
 
 void NS16550A::setBaudRate()

@@ -43,12 +43,13 @@
  */
 namespace dts::qemu {
 
-inline constexpr uintptr_t G_UART0_BASE= 0x10000000;
-inline constexpr uint32_t G_UART0_SIZE = 0x100;
-inline constexpr uint8_t G_UART0_IRQ   = 10;
+inline constexpr uintptr_t G_PLIC_BASE = 0x0c000000UL;
+inline constexpr uintptr_t G_UART0_BASE= 0x10000000UL;
+inline constexpr uint32_t G_UART0_SIZE = 0x100U;
+inline constexpr uint8_t G_UART0_IRQ  = 10U;
 /** QEMU models 16550 with classic 1.8432 MHz baud clock. */
-inline constexpr uint32_t G_UART0_CLOCK_HZ= 1843200;
+inline constexpr uint32_t G_UART0_CLOCK_HZ= 1843200U;
 
-NS16550A g_uart0(G_UART0_BASE, G_UART0_IRQ, G_UART0_CLOCK_HZ);
+extern NS16550A g_uart0;
 
 } // namespace dts::qemu

@@ -124,7 +124,7 @@ Singleton (`ISingleton<Manager>`), wraps S/M-mode CSR access.
 | `void EnableTimerInterrupt()/DisableTimerInterrupt()` | S-mode timer interrupt toggle (sie.STIE) |
 | `[[noreturn]] void StartSupervisorMode(void (*pEntry)())` | M→S transition (see boot flow) |
 
-**Private templates (compile-time CSR constants, single instruction)**: `writeCsr<Reg>`, `readCsr<Reg>`, `setCsrBits<Reg>` (`csrrs`), `clearCsrBits<Reg>` (`csrrc`).
+**Private templates (compile-time CSR constants, single instruction)**: `writeCSR<Reg>`, `readCSR<Reg>`, `setCSRBits<Reg>` (`csrrs`), `clearCSRBits<Reg>` (`csrrc`).
 To access a new CSR, just add an entry to the `Reg` enum and call the template — no runtime switch needed.
 
 **Key enums**: `Reg` (SSTATUS…STIMECMP), `SstatusFlag`, `SieFlag`, `MedelegFlag`, `MidelegFlag`, `MenvcfgFlag`, `McounterenFlag`, `PmpFlag`, `Timer` (`INTERVAL_TICKS=1'000'000`), `MstatusMppFlag`.
