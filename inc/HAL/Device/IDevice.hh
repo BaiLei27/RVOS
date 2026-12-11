@@ -17,7 +17,7 @@ public:
 
     virtual int Resume() { return 0; }
 
-    virtual std::string_view GetName() const noexcept= 0;
+    virtual std::string_view Name() const noexcept= 0;
 
     virtual int Control(int cmd, void *pArg) { return -1; }
 

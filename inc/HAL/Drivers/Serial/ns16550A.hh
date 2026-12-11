@@ -34,7 +34,8 @@ struct Regs {
     MMIO<uint8_t> scr_;     // (rw) Scratch Register, it has only limited use.
 };
 
-enum IER : uint8_t {
+enum IER : uint8_t { // NOLINT
+
     RXEN= 0x01, // Received data available
     TXEN= 0x02, // Transmitter holding register enable
     RLSC= 0x04, // Receiver line status register change
@@ -46,32 +47,37 @@ enum IER : uint8_t {
     // IER_NU2 = 0x80, // Reserved
 };
 
-enum IIR : uint8_t {
-    IP  = 0x01, // Interrupt pending
-    MSC1= 0x02, // Modem status change
-    MSC2= 0x04,
-    MSC3= 0x08,
+/// IIR: bit0=1 means no interrupt; bits[3:1] encode the source when bit0=0.
+enum IIR : uint8_t { // NOLINT
+    NO_IP= 0x01,     // no interrupt pending
 
-    // IIR_NU1   = 0x10, // Reserved
-    FIFO64= 0x20, // 64 byte FIFO enabled (16750 only)
+    ID_MS  = 0x00, // bits[3:1]=000 modem status
+    ID_THRE= 0x02, // bits[3:1]=001 THR empty
+    ID_RDA = 0x04, // bits[3:1]=010 received data available
+    ID_RLS = 0x06, // bits[3:1]=011 receiver line status
+    ID_CTO = 0x0C, // bits[3:1]=110 character timeout (FIFO)
+    ID_MASK= 0x0E, // bits[3:1]
 
-    FE1= 0x40, // FIFO enabled
-    FE2= 0x80, // FIFO enabled
+    FIFO64= 0x20, // 64-byte FIFO enabled (16750 only)
+    FE1   = 0x40, // FIFO enabled
+    FE2   = 0x80, // FIFO enabled
 };
 
-enum FCR : uint8_t {
-    FIFOEN = 0x01, // Enable FIFO's
-    RCVRCLR= 0x02, // Clear receive FIFO
-    XMITCLR= 0x04, // Clear transmit FIFO
-    DMA_M  = 0x08, // Select DMA mode
-    // RCR_NU1    = 0x10, // Reserved
-    // FIFO64 = 0x20, // Enable 64 byte FIFO (16750 only)
+enum FCR : uint8_t { // NOLINT
+    FIFOEN = 0x01,   // enable FIFOs
+    RCVRCLR= 0x02,   // clear receive FIFO
+    XMITCLR= 0x04,   // clear transmit FIFO
+    DMA_M  = 0x08,   // DMA mode select
 
-    RCVR_LSB= 0x40, // byte in RCVR FIFO 0b00= 1B, 0b01= 4B, 0b10= 8B, 0b11= 14B
-    RCVR_MSB= 0x80, //
+    // RX trigger level: 00=1B, 01=4B, 10=8B, 11=14B
+    RCVR_TRIG_1 = 0x00,
+    RCVR_TRIG_4 = 0x40,
+    RCVR_TRIG_8 = 0x80,
+    RCVR_TRIG_14= 0xC0,
 };
 
-enum LCR : uint8_t {
+enum LCR : uint8_t { // NOLINT
+
     WLS1= 0x01, // Word length select, 0b00= 5b, 0b01= 6b, 0b10= 7b, 0b11= 8b
     WLS2= 0x02,
 
@@ -85,7 +91,8 @@ enum LCR : uint8_t {
     DLAB= 0x80, // Divisor latch access bit
 };
 
-enum MCR : uint8_t {
+enum MCR : uint8_t { // NOLINT
+
     DTR = 0x01, // Data terminal ready
     RTS = 0x02, // Request to send
     OP1 = 0x04, // Auxiliary output 1
@@ -96,7 +103,8 @@ enum MCR : uint8_t {
     // MCR_NU2 = 0x80, // Reserved
 };
 
-enum LSR : uint8_t {
+enum LSR : uint8_t { // NOLINT
+
     DR    = 0x01, // Data ready
     OER   = 0x02, // Overrun error
     PER   = 0x04, // Parity error
@@ -107,7 +115,8 @@ enum LSR : uint8_t {
     FIFOER= 0x80, // Error in received FIFO
 };
 
-enum MSR : uint8_t {
+enum MSR : uint8_t { // NOLINT
+
     DCTS= 0x01, // Delta clear to send
     DDSR= 0x02, // Delta data set ready
     DRI = 0x04, // Trailing edge ring indicator
@@ -122,29 +131,42 @@ enum MSR : uint8_t {
 
 class NS16550A final: public Serial {
 private:
+    static constexpr size_t S_TX_FIFO_DEPTH= 16;
+    static constexpr size_t S_TX_SOFT_CAP  = 64;
     drv::uart::Config Cfg_;
     ns16x50::Regs *const Regs_ {}; // NOLINT
     uintptr_t PhysAddr_ { 0x10000000UL };
     uint32_t ClockHz_ { 1843200U };
     uint32_t Divisor_ { 1 };
     bool HasInit_ {};
+    bool EnabledRxIRQ_ {};
+    bool EnabledTxIRQ_ {};
+    bool FifoEnabled_ { true };
+
+    uint8_t TxSoft_[S_TX_SOFT_CAP] {};
+    size_t TxHead_ {};
+    size_t TxTail_ {};
+    size_t TxCount_ {};
 
 public:
-    NS16550A(uintptr_t base, uint8_t irq);
-    NS16550A(uintptr_t base, uint8_t irq, uint32_t clockHz);
+    NS16550A(uintptr_t base, uint16_t irq);
+    NS16550A(uintptr_t base, uint16_t irq, uint32_t clockHz);
 
 public:
     int Init();
     void Deinit();
-    [[nodiscard]] std::string_view GetName() const noexcept;
-
-    [[nodiscard]] std::optional<uint8_t> GetChar();
+    [[nodiscard]] std::string_view Name() const noexcept;
+    [[nodiscard]] ns16x50::Regs *Regs() const;
+    [[nodiscard]] std::optional<uint8_t> ReadChar();
     int PutChar(uint8_t c);
 
     int SetConfig(const drv::uart::Config &cfg);
-    int GetConfig(drv::uart::Config &cfg) const;
+    int Config(drv::uart::Config &cfg) const;
 
-    [[nodiscard]] ns16x50::Regs *GetRegs() const;
+    void EnableRxIRQ() noexcept;
+    void EnableTxIRQ() noexcept;
+    void DisableIRQ() noexcept;
+    void HandleIRQ() noexcept;
 
 private:
     bool matchesPowerUpDefaults() const;
@@ -152,6 +174,11 @@ private:
     void setBaudRate();
     uint8_t buildLcr() const;
     uint16_t calcDivisor();
+    void restoreIer() noexcept;
+    void configureFifo() noexcept;
+    void handleThre() noexcept;
+    bool pushTxSoft(uint8_t c) noexcept;
+    void kickTx() noexcept;
 
     bool isRxReady() const;
     bool isTxEmpty() const;

@@ -1,7 +1,10 @@
 
 set(module Arch)
 set(incArch
+    ${CMAKE_SOURCE_DIR}/inc
     ${CMAKE_SOURCE_DIR}/inc/Arch
+    ${CMAKE_SOURCE_DIR}/inc/HAL
+    ${CMAKE_SOURCE_DIR}/inc/Platform
     ${CMAKE_SOURCE_DIR}/inc/Util
 )
 set(bootPath ${CMAKE_CURRENT_LIST_DIR}/Boot CACHE PATH "boot entry directory")

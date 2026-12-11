@@ -1,8 +1,8 @@
 /** qemu-virt_rv.ld */
 
-__flash      = 0x80000000;
+__flash      = 0x80200000;
 __flash_size = 64M;
-__ram        = 0x84000000;
+__ram        = 0x84200000;
 __ram_size   = 256M;
 
 __stack_size    = 16k;

@@ -20,11 +20,11 @@ public:
     }
 
 protected:
-    Char()= default;
+    Char() = default;
     ~Char()= default;
 };
 
-/// Deducing-this base for UART-class drivers; Derived implements SetConfig / GetConfig.
+/// Deducing-this base for UART-class drivers; Derived implements SetConfig / Config.
 class Serial: public Char {
 public:
     template <typename Self>
@@ -34,20 +34,20 @@ public:
     }
 
     template <typename Self>
-    int GetConfig(this Self &&self, drv::uart::Config &cfg)
+    int Config(this Self &&self, drv::uart::Config &cfg)
     {
-        return std::forward<Self>(self).GetConfig(cfg);
+        return std::forward<Self>(self).Config(cfg);
     }
 
-    [[nodiscard]] virtual int GetIRQ() const { return IRQ_; }
+    [[nodiscard]] virtual uint16_t IRQ() const { return IRQ_; }
 
 protected:
     Serial()= default;
 
-    explicit Serial(uint8_t irq): IRQ_(irq) { }
+    explicit Serial(uint16_t irq): IRQ_(irq) { }
 
     ~Serial()= default;
 
 protected:
-    uint8_t IRQ_ {};
+    uint16_t IRQ_ {};
 };

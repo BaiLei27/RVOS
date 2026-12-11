@@ -45,7 +45,7 @@ public:
     void ToggleBits(T mask) { *Addr_^= mask; }
 
     template <typename Self>
-    auto *GetAddr(this Self &&s) { return s.Addr_; }
+    auto *Addr(this Self &&s) { return s.Addr_; }
 
 private:
     volatile T *Addr_ {};
@@ -83,10 +83,44 @@ public:
     void ToggleBits(T mask) { Val_^= mask; }
 
     template <typename Self>
-    auto *GetAddr(this Self &&s) { return &s.Val_; }
+    auto *Addr(this Self &&s) { return &s.Val_; }
 
 private:
     volatile T Val_ {};
 };
+
+namespace mmio {
+
+[[nodiscard]] inline uint32_t Read32(uintptr_t addr) noexcept
+{
+    return PMMIO<uint32_t>(addr).Read();
+}
+
+inline void Write32(uintptr_t addr, uint32_t val) noexcept
+{
+    PMMIO<uint32_t>(addr).Write(val);
+}
+
+inline void SetBits32(uintptr_t addr, uint32_t mask) noexcept
+{
+    PMMIO<uint32_t>(addr).SetBits(mask);
+}
+
+inline void ClearBits32(uintptr_t addr, uint32_t mask) noexcept
+{
+    PMMIO<uint32_t>(addr).ClearBits(mask);
+}
+
+[[nodiscard]] inline uint64_t Read64(uintptr_t addr) noexcept
+{
+    return PMMIO<uint64_t>(addr).Read();
+}
+
+inline void Write64(uintptr_t addr, uint64_t val) noexcept
+{
+    PMMIO<uint64_t>(addr).Write(val);
+}
+
+} // namespace mmio
 
 // Date:26/05/17/23:09

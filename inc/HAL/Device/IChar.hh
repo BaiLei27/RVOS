@@ -14,7 +14,7 @@ public:
     virtual ~IChar()= default;
 
 public:
-    virtual std::optional<uint8_t> GetChar()= 0;
+    virtual std::optional<uint8_t> ReadChar()= 0;
     virtual int PutChar(uint8_t c)          = 0;
 
     virtual int Puts(std::string_view text)

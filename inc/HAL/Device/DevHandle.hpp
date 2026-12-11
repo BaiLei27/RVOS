@@ -14,20 +14,20 @@ class Handle {
 public:
     using InitFn_u     = int (*)(void *);
     using DeinitFn_u   = void (*)(void *);
-    using GetNameFn_u  = std::string_view (*)(void *);
-    using GetCharFn_u  = std::optional<uint8_t> (*)(void *);
+    using NameFn_u     = std::string_view (*)(void *);
+    using ReadCharFn_u = std::optional<uint8_t> (*)(void *);
     using PutCharFn_u  = int (*)(void *, uint8_t);
     using SetConfigFn_u= int (*)(void *, const drv::uart::Config *);
-    using GetConfigFn_u= int (*)(void *, drv::uart::Config *);
+    using ConfigFn_u   = int (*)(void *, drv::uart::Config *);
 
     void *pObj_ {};
     InitFn_u pInit_ {};
     DeinitFn_u pDeinit_ {};
-    GetNameFn_u pGetName_ {};
-    GetCharFn_u pGetChar_ {};
+    NameFn_u pName_ {};
+    ReadCharFn_u pReadChar_ {};
     PutCharFn_u pPutChar_ {};
     SetConfigFn_u pSetConfig_ {};
-    GetConfigFn_u pGetConfig_ {};
+    ConfigFn_u pConfig_ {};
 
     Handle()= default;
 
@@ -37,11 +37,11 @@ public:
         : pObj_(static_cast<void *>(&impl)),
           pInit_(initThunk<D>),
           pDeinit_(deinitThunk<D>),
-          pGetName_(getNameThunk<D>),
-          pGetChar_(getCharThunk<D>),
+          pName_(nameThunk<D>),
+          pReadChar_(readCharThunk<D>),
           pPutChar_(putCharThunk<D>),
           pSetConfig_(setConfigThunk<D>),
-          pGetConfig_(getConfigThunk<D>)
+          pConfig_(configThunk<D>)
     {
     }
 
@@ -49,12 +49,12 @@ public:
 
     [[nodiscard]] bool IsCharDevice() const noexcept
     {
-        return pGetChar_ != nullptr && pPutChar_ != nullptr;
+        return pReadChar_ != nullptr && pPutChar_ != nullptr;
     }
 
     [[nodiscard]] bool IsSerialDevice() const noexcept
     {
-        return pSetConfig_ != nullptr && pGetConfig_ != nullptr;
+        return pSetConfig_ != nullptr && pConfig_ != nullptr;
     }
 
     int Init() const
@@ -69,14 +69,14 @@ public:
         }
     }
 
-    [[nodiscard]] std::string_view GetName() const
+    [[nodiscard]] std::string_view Name() const
     {
-        return pGetName_ != nullptr ? pGetName_(pObj_) : std::string_view {};
+        return pName_ != nullptr ? pName_(pObj_) : std::string_view {};
     }
 
-    [[nodiscard]] std::optional<uint8_t> GetChar() const
+    [[nodiscard]] std::optional<uint8_t> ReadChar() const
     {
-        return pGetChar_ != nullptr ? pGetChar_(pObj_) : std::nullopt;
+        return pReadChar_ != nullptr ? pReadChar_(pObj_) : std::nullopt;
     }
 
     int PutChar(uint8_t c) const
@@ -99,9 +99,9 @@ public:
         return pSetConfig_ != nullptr ? pSetConfig_(pObj_, &cfg) : -1;
     }
 
-    int GetConfig(drv::uart::Config &cfg) const
+    int Config(drv::uart::Config &cfg) const
     {
-        return pGetConfig_ != nullptr ? pGetConfig_(pObj_, &cfg) : -1;
+        return pConfig_ != nullptr ? pConfig_(pObj_, &cfg) : -1;
     }
 
 private:
@@ -118,16 +118,16 @@ private:
     }
 
     template <typename D>
-    static std::string_view getNameThunk(void *pObj)
+    static std::string_view nameThunk(void *pObj)
     {
-        return static_cast<D *>(pObj)->GetName();
+        return static_cast<D *>(pObj)->Name();
     }
 
     template <typename D>
-    static std::optional<uint8_t> getCharThunk(void *pObj)
+    static std::optional<uint8_t> readCharThunk(void *pObj)
     {
         if constexpr(cep::CharReadable<D>) {
-            return static_cast<D *>(pObj)->GetChar();
+            return static_cast<D *>(pObj)->ReadChar();
         } else {
             return std::nullopt;
         }
@@ -154,10 +154,10 @@ private:
     }
 
     template <typename D>
-    static int getConfigThunk(void *pObj, drv::uart::Config *pCfg)
+    static int configThunk(void *pObj, drv::uart::Config *pCfg)
     {
         if constexpr(cep::SerialConfigurable<D>) {
-            return static_cast<D *>(pObj)->GetConfig(*pCfg);
+            return static_cast<D *>(pObj)->Config(*pCfg);
         } else {
             return -1;
         }

@@ -5,96 +5,106 @@
 
 namespace arch::csr {
 
-uint64_t Manager::ReadSstatus() noexcept
+uint64_t Manager::ReadSStatus() noexcept
 {
-    return readCsr<Reg::SSTATUS>();
+    return readCSR<Reg::SSTATUS>();
 }
 
-uint64_t Manager::ReadSepc() noexcept
+uint64_t Manager::ReadSEpc() noexcept
 {
-    return readCsr<Reg::SEPC>();
+    return readCSR<Reg::SEPC>();
 }
 
-uint64_t Manager::ReadScause() noexcept
+uint64_t Manager::ReadSCause() noexcept
 {
-    return readCsr<Reg::SCAUSE>();
+    return readCSR<Reg::SCAUSE>();
 }
 
-uint64_t Manager::ReadStval() noexcept
+uint64_t Manager::ReadSTval() noexcept
 {
-    return readCsr<Reg::STVAL>();
+    return readCSR<Reg::STVAL>();
 }
 
 uint64_t Manager::ReadTime() noexcept
 {
-    return readCsr<Reg::TIME>();
+    return readCSR<Reg::TIME>();
 }
 
-uint64_t Manager::ReadMhartid() noexcept
+uint64_t Manager::ReadMHartid() noexcept
 {
-    return readCsr<Reg::MHARTID>();
+    return readCSR<Reg::MHARTID>();
 }
 
-void Manager::WriteSstatus(uint64_t value) noexcept
+void Manager::WriteSStatus(uint64_t value) noexcept
 {
-    writeCsr<Reg::SSTATUS>(value);
+    writeCSR<Reg::SSTATUS>(value);
 }
 
-void Manager::WriteSepc(uint64_t value) noexcept
+void Manager::WriteSEpc(uint64_t value) noexcept
 {
-    writeCsr<Reg::SEPC>(value);
+    writeCSR<Reg::SEPC>(value);
 }
 
-void Manager::WriteStvec(uint64_t value) noexcept
+void Manager::WriteSTvec(uint64_t value) noexcept
 {
-    writeCsr<Reg::STVEC>(value);
+    writeCSR<Reg::STVEC>(value);
+}
+
+void Manager::WriteSScratch(uint64_t value) noexcept
+{
+    writeCSR<Reg::SSCRATCH>(value);
 }
 
 void Manager::SetStimecmpIntervalTicks() noexcept
 {
-    writeCsr<Reg::STIMECMP>(ReadTime() + static_cast<uint64_t>(Timer::INTERVAL_TICKS));
+    writeCSR<Reg::STIMECMP>(ReadTime() + static_cast<uint64_t>(Timer::INTERVAL_TICKS));
 }
 
 bool Manager::IsFromSupervisorMode(uint64_t sstatus) noexcept
 {
-    return (sstatus & static_cast<uint64_t>(SstatusFlag::SPP)) != 0;
+    return (sstatus & static_cast<uint64_t>(SStatus::SPP)) != 0;
 }
 
-void Manager::delegateIrqExceptionToSupervisorMode() noexcept
+bool Manager::IsFromUserMode(uint64_t sstatus) noexcept
 {
-    writeCsr<Reg::MEDELEG>(static_cast<uint64_t>(MedelegFlag::ALL));
-    writeCsr<Reg::MIDELEG>(static_cast<uint64_t>(MidelegFlag::ALL));
-    setCsrBits<Reg::SIE>(static_cast<uint64_t>(SieFlag::SEIE) | static_cast<uint64_t>(SieFlag::STIE));
+    return (sstatus & static_cast<uint64_t>(SStatus::SPP)) == 0;
+}
+
+void Manager::delegateIRQExceptionToSupervisorMode() noexcept
+{
+    writeCSR<Reg::MEDELEG>(static_cast<uint64_t>(MEdeleg::ALL));
+    writeCSR<Reg::MIDELEG>(static_cast<uint64_t>(MIdeleg::ALL));
+    setCSRBits<Reg::SIE>(static_cast<uint64_t>(Sie::SEIE) | static_cast<uint64_t>(Sie::STIE));
 }
 
 void Manager::setupPmp() noexcept
 {
-    writeCsr<Reg::PMPADDR0>(static_cast<uint64_t>(PmpFlag::ADDR0_ALL));
-    writeCsr<Reg::PMPCFG0>(static_cast<uint64_t>(PmpFlag::CFG0_NAPOT_RWX));
+    writeCSR<Reg::PMPADDR0>(static_cast<uint64_t>(PMP::ADDR0_ALL));
+    writeCSR<Reg::PMPCFG0>(static_cast<uint64_t>(PMP::CFG0_NAPOT_RWX));
 }
 
 void Manager::initializeTimer() noexcept
 {
-    setCsrBits<Reg::MENVCFG>(static_cast<uint64_t>(MenvcfgFlag::STCE));
-    setCsrBits<Reg::MCOUNTEREN>(static_cast<uint64_t>(McounterenFlag::TIME));
+    setCSRBits<Reg::MENVCFG>(static_cast<uint64_t>(MEnvcfg::STCE));
+    setCSRBits<Reg::MCOUNTEREN>(static_cast<uint64_t>(MCounteren::TIME));
     SetStimecmpIntervalTicks();
 }
 
 void Manager::StartSupervisorMode(void (*pEntry)()) noexcept
 {
     // set M Previous Privilege mode to Supervisor, for mret.
-    uint64_t mstatus= readCsr<Reg::MSTATUS>();
-    mstatus&= ~static_cast<uint64_t>(MstatusMppFlag::MASK);
-    mstatus|= static_cast<uint64_t>(MstatusMppFlag::S);
+    uint64_t mstatus= readCSR<Reg::MSTATUS>();
+    mstatus&= ~static_cast<uint64_t>(MStatusMpp::MASK);
+    mstatus|= static_cast<uint64_t>(MStatusMpp::S);
     // set M Exception Program Counter to entry, for mret.
-    writeCsr<Reg::MEPC>(std::bit_cast<uint64_t>(pEntry));
+    writeCSR<Reg::MEPC>(std::bit_cast<uint64_t>(pEntry));
 
-    writeCsr<Reg::MSTATUS>(mstatus);
+    writeCSR<Reg::MSTATUS>(mstatus);
 
     // disable paging for now.
-    writeCsr<Reg::SATP>(0);
+    writeCSR<Reg::SATP>(0);
     // delegate all interrupts and exceptions to supervisor mode.
-    delegateIrqExceptionToSupervisorMode();
+    delegateIRQExceptionToSupervisorMode();
     // configure Physical Memory Protection to give supervisor mode
     // access to all of physical memory.
     setupPmp();
@@ -102,13 +112,13 @@ void Manager::StartSupervisorMode(void (*pEntry)()) noexcept
     initializeTimer();
 
     // keep each CPU's hartid in its tp register, for cpuid().
-    writeTp(ReadMhartid());
+    writeTp(ReadMHartid());
     // switch to supervisor mode and jump to pEntry().
     __asm__ volatile("mret");
     __builtin_unreachable();
 }
 
-uint64_t Manager::Cpuid() noexcept
+uint64_t Manager::CPUid() noexcept
 {
     uint64_t hartid= 0;
     __asm__ volatile("mv %0, tp" : "=r"(hartid));
@@ -122,21 +132,21 @@ void Manager::writeTp(uint64_t value) noexcept
 
 void Manager::EnableInterrupts() noexcept
 {
-    setCsrBits<Reg::SSTATUS>(static_cast<uint64_t>(SstatusFlag::SIE));
+    setCSRBits<Reg::SSTATUS>(static_cast<uint64_t>(SStatus::SIE));
 }
 
 void Manager::DisableInterrupts() noexcept
 {
-    clearCsrBits<Reg::SSTATUS>(static_cast<uint64_t>(SstatusFlag::SIE));
+    clearCSRBits<Reg::SSTATUS>(static_cast<uint64_t>(SStatus::SIE));
 }
 
 void Manager::EnableTimerInterrupt() noexcept
 {
-    setCsrBits<Reg::SIE>(static_cast<uint64_t>(SieFlag::STIE));
+    setCSRBits<Reg::SIE>(static_cast<uint64_t>(Sie::STIE));
 }
 
 void Manager::DisableTimerInterrupt() noexcept
 {
-    clearCsrBits<Reg::SIE>(static_cast<uint64_t>(SieFlag::STIE));
+    clearCSRBits<Reg::SIE>(static_cast<uint64_t>(Sie::STIE));
 }
 } // namespace arch::csr

@@ -17,7 +17,7 @@ if(RVTEST_SUPPORT_RV64)
         ABI lp64d
         CMODEL medany
         INCLUDE_DIRS ${TrapTestInc}
-        LINK_LIBS Arch
+        LINK_LIBS Arch HAL
     )
 else()
     message(STATUS "Skipping trap tests (RV64 toolchain required)")

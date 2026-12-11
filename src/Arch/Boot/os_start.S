@@ -1,5 +1,5 @@
 /* os_start.S */
-.section .text._start
+.section .text.init.enter, "ax"
 .global _start
 .type _start, @function
 
@@ -49,8 +49,9 @@ _start:
     j 5b
 
 6:
-    call KernelInit
-    /* KernelInit should not return on bare-metal */
+    call __libc_init_array
+    call main
+    /* main' should not return on bare-metal */
 
 7:
     wfi

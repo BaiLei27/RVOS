@@ -19,7 +19,7 @@ public:
     static void RunAll();
 
 private:
-    static constexpr uintptr_t G_kFaultAddress= 0x200U;
+    static constexpr uintptr_t G_FAULT_ADDRESS= 0x200U;
 
     [[nodiscard]] static uint64_t readScause() noexcept;
     [[nodiscard]] static uint64_t readSepc() noexcept;
@@ -41,7 +41,7 @@ private:
         void (*trigger_)() noexcept;
     };
 
-    static constexpr std::array<Case, 7> G_kCases {
+    static constexpr std::array<Case, 7> G_CASES {
         {
          { .label_= "store access fault", .expect_= SyncException::STORE_AMO_FAULT, .trigger_= triggerStoreAccessFault },
          { .label_= "load access fault", .expect_= SyncException::LOAD_ACCESS_FAULT, .trigger_= triggerLoadAccessFault },
@@ -91,12 +91,12 @@ bool SyncTrapTest::isInterrupt(uint64_t scause) noexcept
 
 void SyncTrapTest::triggerStoreAccessFault() noexcept
 {
-    *reinterpret_cast<volatile int *>(G_kFaultAddress)= 100;
+    *reinterpret_cast<volatile int *>(G_FAULT_ADDRESS)= 100;
 }
 
 void SyncTrapTest::triggerLoadAccessFault() noexcept
 {
-    (void)*reinterpret_cast<volatile int *>(G_kFaultAddress);
+    (void)*reinterpret_cast<volatile int *>(G_FAULT_ADDRESS);
 }
 
 void SyncTrapTest::triggerStoreMisaligned() noexcept
@@ -172,12 +172,12 @@ void SyncTrapTest::runOne(const Case &tc)
 
 void SyncTrapTest::RunAll()
 {
-    for(int i= 0; const auto &e: G_kCases) {
+    for(int i= 0; const auto &e: G_CASES) {
         std::println("=== S-mode trap test (case {}) ===", i);
         runOne(e);
         ++i;
     }
-    // runOne(G_kCases[2]);
+    // runOne(G_Cases[2]);
     std::println("=== done ===");
 }
 
@@ -188,7 +188,7 @@ int main()
     using namespace arch; // NOLINT
 
     csr::Manager::Instance().StartSupervisorMode([] {
-        if(csr::Manager::Cpuid() == 0) {
+        if(csr::Manager::CPUid() == 0) {
             trap::SupervisorTrap::Init();
             std::println("Hello, RVOS SupervisorTrap");
             trap::SyncTrapTest::RunAll();
@@ -197,7 +197,7 @@ int main()
             while(trap::g_started == 0)
                 ;
             trap::SupervisorTrap::Init();
-            // std::println("hart {} starting...", arch::csr::Manager::Instance().Cpuid());
+            // std::println("hart {} starting...", arch::csr::Manager::Instance().CPUid());
         }
     });
     return 0;

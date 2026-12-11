@@ -1,7 +1,9 @@
 
 #include "Kernel/Kernel.hh"
+#include <cstdio>
 
 int main()
 {
-    return Kernel::Instance().Run();
+    Kernel::Instance().Run();
+    printf("RVOS done ! \n");
 }

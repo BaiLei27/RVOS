@@ -1,11 +1,13 @@
 #include "CSR/CSRManager.hh"
-#include "Trap/Trap.hh"
-#include "Platform/MemLayout.hh"
 #include "Kernel/Kernel.hh"
+#include "Platform/MemLayout.hh"
+#include "Trap/Trap.hh"
 
 int Kernel::boardInit()
 {
     PdevMgr_= &dev::Manager::Instance();
+
+    dts::qemu::BindIntc();
 
     if(PdevMgr_->Register(dev::Handle { dts::qemu::g_uart0 }) != 0) {
         return -1;
@@ -44,23 +46,37 @@ int Kernel::Run()
         return -1;
     }
 
-    // Install the S-mode trap vector, register the timer tick hook, then
-    // drop from M-mode into S-mode. StartSupervisorMode does not return.
-    arch::trap::SupervisorTrap::SetTickHandler(Kernel::OnTimerTick);
+    arch::trap::SupervisorTrap::SetTickHandler(Kernel::onTimerTick);
+    arch::trap::SupervisorTrap::SetIRQHandler(dts::qemu::g_uart0.IRQ(),
+                                              Kernel::onUartIRQ);
     arch::trap::SupervisorTrap::Init();
-    arch::csr::Manager::Instance().StartSupervisorMode(Kernel::SupervisorMain);
+    arch::csr::Manager::Instance().StartSupervisorMode(Kernel::supervisorMain);
 }
 
-void Kernel::SupervisorMain() noexcept
+void Kernel::supervisorMain() noexcept
 {
-    // Running in S-mode: enable delegated interrupts, then idle.
+    uint64_t hart= arch::csr::Manager::CPUid();
+    auto &intc   = dts::qemu::ActiveIntc();
+    intc.InitHart(hart);
+    intc.Enable(hart, dts::qemu::g_uart0.IRQ());
+    dts::qemu::g_uart0.EnableRxIRQ();
+
     arch::csr::Manager::Instance().EnableInterrupts();
+    dts::qemu::g_uart0.Puts("RVOS: UART RX IRQ via ");
+    dts::qemu::g_uart0.Puts(intc.Name());
+    dts::qemu::g_uart0.Puts("\n");
+
     for(;;) {
         __asm__ volatile("wfi" ::: "memory");
     }
 }
 
-void Kernel::OnTimerTick() noexcept
+void Kernel::onTimerTick() noexcept
 {
     ++Kernel::Instance().TickCount_;
+}
+
+void Kernel::onUartIRQ() noexcept
+{
+    dts::qemu::g_uart0.HandleIRQ();
 }

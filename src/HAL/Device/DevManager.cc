@@ -5,11 +5,11 @@ int dev::Manager::Register(const dev::Handle &handle)
     if(!handle) {
         return -1;
     }
-    if(Count_ >= G_kMaxDevices) {
+    if(Count_ >= G_MAX_DEVICES) {
         return -1;
     }
     for(std::size_t i= 0; i < Count_; ++i) {
-        if(Entries_[i].devHandle_.GetName() == handle.GetName()) {
+        if(Entries_[i].devHandle_.Name() == handle.Name()) {
             return 0;
         }
     }
@@ -22,7 +22,7 @@ int dev::Manager::Register(IDevice *pDev)
     if(pDev == nullptr) {
         return -1;
     }
-    if(Count_ >= G_kMaxDevices) {
+    if(Count_ >= G_MAX_DEVICES) {
         return -1;
     }
     for(std::size_t i= 0; i < Count_; ++i) {
@@ -62,7 +62,7 @@ void dev::Manager::DeinitAll()
 dev::Handle dev::Manager::FindHandle(std::string_view name) const
 {
     for(std::size_t i= 0; i < Count_; ++i) {
-        if(Entries_[i].pLegacy_ == nullptr && Entries_[i].devHandle_.GetName() == name) {
+        if(Entries_[i].pLegacy_ == nullptr && Entries_[i].devHandle_.Name() == name) {
             return Entries_[i].devHandle_;
         }
     }
@@ -72,14 +72,14 @@ dev::Handle dev::Manager::FindHandle(std::string_view name) const
 IDevice *dev::Manager::Find(std::string_view name) const
 {
     for(std::size_t i= 0; i < Count_; ++i) {
-        if(Entries_[i].pLegacy_ != nullptr && Entries_[i].pLegacy_->GetName() == name) {
+        if(Entries_[i].pLegacy_ != nullptr && Entries_[i].pLegacy_->Name() == name) {
             return Entries_[i].pLegacy_;
         }
     }
     return nullptr;
 }
 
-std::size_t dev::Manager::GetCount() const noexcept
+std::size_t dev::Manager::Count() const noexcept
 {
     return Count_;
 }

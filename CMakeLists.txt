@@ -38,7 +38,7 @@ find_package(Git)
 
 option(enableINST "Whether to enable 'RVINST'" OFF)
 option(enableASM "Whether to enable 'asm'" OFF)
-option(enableTests "Whether to enable 'tests'" OFF)
+option(enableTests "Whether to enable 'tests'" ON)
 
 if(enableINST)
     set(INST_builddir ${CMAKE_BINARY_DIR}/build-INST)
