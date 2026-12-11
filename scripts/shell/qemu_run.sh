@@ -3,6 +3,9 @@ set -euo pipefail
 
 # Global configuration (shared between both scripts)
 NPROC=1
+# Firmware: 'none' boots the kernel directly in M-mode; 'default' boots
+# QEMU's bundled OpenSBI and enters the kernel in S-mode at 0x80200000.
+QEMU_BIOS="${QEMU_BIOS:-none}"
 
 # Print usage information
 usage() {
@@ -13,6 +16,7 @@ Run the RISC-V kernel directly in QEMU (with semihosting)
 Example:
   $0 build/kernel.elf
   $0 build/kernel.elf -m 2G -smp 4
+  QEMU_BIOS=default $0 build/kernel.elf   # boot via OpenSBI (S-mode entry)
 EOF
     exit 1
 }
@@ -64,7 +68,7 @@ build_qemu_command() {
         -nographic          # Disable graphical output
         -monitor none       # Disable QEMU monitor
         -no-reboot          # Exit on reboot instead of restarting
-        -bios none          # Use no BIOS (direct kernel boot)
+        -bios "$QEMU_BIOS"  # Firmware: none (M-mode) or default (OpenSBI, S-mode)
         -kernel "$KERNEL"   # Kernel image to boot
     )
 

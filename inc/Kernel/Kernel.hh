@@ -18,7 +18,7 @@ public:
 private:
     int boardInit();
     int init();
-    static void supervisorMain() noexcept;
+    [[noreturn]] static void supervisorMain() noexcept;
     static void onTimerTick() noexcept;
     static void onUartIRQ() noexcept;
 };

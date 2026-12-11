@@ -4,6 +4,7 @@
 
 int main()
 {
-    Kernel::Instance().Run();
+    const int status= Kernel::Instance().Run();
     printf("RVOS done ! \n");
+    return status;
 }

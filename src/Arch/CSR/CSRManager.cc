@@ -3,6 +3,16 @@
 #include <bit>
 #include <cstdint>
 
+/**
+ * Set to 1 by os_start.S when the hart is already in S-mode (OpenSBI boot).
+ * Reading mstatus.MPP to detect this is not possible from S-mode because that
+ * CSR access itself traps, so a boot-time flag is the only safe signal.
+ * extern "C" keeps the symbol name unmangled for the assembly reference.
+ */
+extern "C" {
+volatile uint64_t g_bootInSupervisorMode= 0;
+}
+
 namespace arch::csr {
 
 uint64_t Manager::ReadSStatus() noexcept
@@ -92,6 +102,14 @@ void Manager::initializeTimer() noexcept
 
 void Manager::StartSupervisorMode(void (*pEntry)()) noexcept
 {
+    // OpenSBI already placed us in S-mode: every M-mode CSR below (mstatus,
+    // mepc, medeleg, mideleg, pmpcfg, menvcfg, mcounteren) would fault, and
+    // mret is illegal. Jump straight to the supervisor entry instead.
+    if(0U != g_bootInSupervisorMode) {
+        pEntry();
+        __builtin_unreachable();
+    }
+
     // set M Previous Privilege mode to Supervisor, for mret.
     uint64_t mstatus= readCSR<Reg::MSTATUS>();
     mstatus&= ~static_cast<uint64_t>(MStatusMpp::MASK);

@@ -50,10 +50,14 @@ int Kernel::Run()
     arch::trap::SupervisorTrap::SetIRQHandler(dts::qemu::g_uart0.IRQ(),
                                               Kernel::onUartIRQ);
     arch::trap::SupervisorTrap::Init();
+
+    // StartSupervisorMode detects the boot path itself: under -bios none it
+    // performs the M-mode setup and mret; under OpenSBI (os_start.S) it sees
+    // the S-mode flag and calls the entry directly.
     arch::csr::Manager::Instance().StartSupervisorMode(Kernel::supervisorMain);
 }
 
-void Kernel::supervisorMain() noexcept
+[[noreturn]] void Kernel::supervisorMain() noexcept
 {
     uint64_t hart= arch::csr::Manager::CPUid();
     auto &intc   = dts::qemu::ActiveIntc();

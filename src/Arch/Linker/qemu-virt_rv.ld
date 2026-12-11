@@ -1,6 +1,12 @@
 /** qemu-virt_rv.ld */
 
-__flash      = 0x80200000;
+/*
+ * __flash is intentionally not set here: picolibc defaults it to 0x80000000,
+ * which is where -bios none loads the kernel. Booting behind OpenSBI
+ * (-bios default) needs 0x80200000, so the build passes
+ * --defsym=__flash=0x80200000 rather than editing this file.
+ */
+
 __flash_size = 64M;
 __ram        = 0x84200000;
 __ram_size   = 256M;

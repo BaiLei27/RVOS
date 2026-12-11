@@ -6,6 +6,8 @@
 #include <bit>
 #include <cstdint>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 
 #include "CSR/CSRManager.hh"
 #include "Platform/MemLayout.hh"
@@ -17,17 +19,25 @@ namespace arch::trap {
 
 namespace {
 
-constexpr uint32_t G_MAX_IRQ= 31U;
+    constexpr uint32_t G_MAX_IRQ= 31U;
 
-void (*g_tickHandler)() noexcept= nullptr;
-void (*g_irqHandlers[G_MAX_IRQ + 1U])() noexcept {};
+    void (*g_tickHandler)() noexcept= nullptr;
+    void (*g_irqHandlers[G_MAX_IRQ + 1U])() noexcept {};
 
-    void log(std::string_view msg) noexcept
-    {
-        dts::qemu::g_uart0.Puts(msg);
-    }
+    /// Format wrappers pick the numeric base at the call site, no runtime parsing.
+    struct Hex {
+        uint64_t value_;
+    };
 
-    void logU64Hex(uint64_t value) noexcept
+    struct Dec {
+        uint64_t value_;
+    };
+
+    [[nodiscard]] constexpr Hex HEX(uint64_t value) noexcept { return Hex { value }; }
+
+    [[nodiscard]] constexpr Dec DEC(uint64_t value) noexcept { return Dec { value }; }
+
+    void putHex(uint64_t value) noexcept
     {
         constexpr char G_DIGITS[]= "0123456789abcdef";
         char buf[18]             = { '0', 'x' };
@@ -37,7 +47,7 @@ void (*g_irqHandlers[G_MAX_IRQ + 1U])() noexcept {};
         dts::qemu::g_uart0.Puts(std::string_view { buf, 18 });
     }
 
-    void logU64Dec(uint64_t value) noexcept
+    void putDec(uint64_t value) noexcept
     {
         char buf[20] {};
         int n= 0;
@@ -55,6 +65,43 @@ void (*g_irqHandlers[G_MAX_IRQ + 1U])() noexcept {};
             }
         }
         dts::qemu::g_uart0.Puts(std::string_view { buf, static_cast<size_t>(n) });
+    }
+
+    void put(std::string_view text) noexcept { dts::qemu::g_uart0.Puts(text); }
+
+    void put(const char *pText) noexcept
+    {
+        if(nullptr != pText) {
+            dts::qemu::g_uart0.Puts(std::string_view { pText });
+        }
+    }
+
+    void put(char ch) noexcept { dts::qemu::g_uart0.PutChar(static_cast<uint8_t>(ch)); }
+
+    void put(Hex value) noexcept { putHex(value.value_); }
+
+    void put(Dec value) noexcept { putDec(value.value_); }
+
+    /// Plain integers print as decimal; use hex() / dec() to pick the base explicitly.
+    template <typename T>
+        requires std::is_integral_v<T>
+    void put(T value) noexcept
+    {
+        if constexpr(std::is_signed_v<T>) {
+            if(value < 0) {
+                put('-');
+                putDec(0U - static_cast<uint64_t>(value));
+                return;
+            }
+        }
+        putDec(static_cast<uint64_t>(value));
+    }
+
+    /// Variadic log: emits every argument in order with a single call site.
+    template <typename... Args>
+    void log(Args &&...args) noexcept
+    {
+        (put(std::forward<Args>(args)), ...);
     }
 
 } // namespace
@@ -135,20 +182,22 @@ void SupervisorTrap::ArmUserScratch(HartScratch &scratch) noexcept
 
 [[noreturn]] void SupervisorTrap::panic(const char *pMsg) noexcept
 {
-    log("RVOS: PANIC hart[");
-    logU64Dec(HartId_);
-    log("]: ");
-    log(pMsg);
-    log(" scause=");
-    logU64Dec(SCause_.code_);
-    log(" (");
-    log(ExceptionName(SCause_.code_));
-    log(") sepc=");
-    logU64Hex(Epc_);
-    log(" stval=");
-    logU64Hex(STval_);
-    log("\n");
-    while(true) {
+    log("RVOS: PANIC hart[",
+        DEC(HartId_),
+        "]: ",
+        pMsg,
+        " scause=",
+        DEC(SCause_.code_),
+        " (",
+        ExceptionName(SCause_.code_),
+        ")",
+        " sepc=",
+        HEX(Epc_),
+        " stval=",
+        HEX(STval_),
+        '\n');
+
+    for(;;) {
         __asm__ volatile("wfi");
     }
 }
@@ -191,11 +240,7 @@ void SupervisorTrap::handleExternal() noexcept
     if(IRQ <= G_MAX_IRQ && nullptr != g_irqHandlers[IRQ]) {
         g_irqHandlers[IRQ]();
     } else {
-        log("IRQ: unhandled ");
-        log(intc.Name());
-        log(" irq=");
-        logU64Dec(IRQ);
-        log("\n");
+        log("IRQ: unhandled ", intc.Name(), " irq=", DEC(IRQ), '\n');
     }
 
     intc.Complete(HartId_, IRQ);
@@ -205,11 +250,7 @@ uint64_t SupervisorTrap::handleInterrupt(csr::Manager &csr) noexcept
 {
     switch(static_cast<InterruptCause>(SCause_.code_)) {
     case InterruptCause::SUPERVISOR_SOFTWARE:
-        log("IRQ: ");
-        log(InterruptName(SCause_.code_));
-        log(" hart=");
-        logU64Dec(HartId_);
-        log("\n");
+        log("IRQ: ", InterruptName(SCause_.code_), " hart=", DEC(HartId_), '\n');
         break;
 
     case InterruptCause::SUPERVISOR_TIMER: {
@@ -225,19 +266,11 @@ uint64_t SupervisorTrap::handleInterrupt(csr::Manager &csr) noexcept
         break;
 
     case InterruptCause::COUNTER_OVERFLOW:
-        log("IRQ: ");
-        log(InterruptName(SCause_.code_));
-        log(" hart=");
-        logU64Dec(HartId_);
-        log("\n");
+        log("IRQ: ", InterruptName(SCause_.code_), " hart=", DEC(HartId_), '\n');
         break;
 
     default:
-        log("IRQ: unknown cause=");
-        logU64Dec(SCause_.code_);
-        log(" hart=");
-        logU64Dec(HartId_);
-        log("\n");
+        log("IRQ: unknown cause=", DEC(SCause_.code_), " hart=", DEC(HartId_), '\n');
         break;
     }
     return Epc_;
@@ -249,22 +282,12 @@ uint64_t SupervisorTrap::handleException() noexcept
 
     switch(kind) {
     case SyncException::BREAKPOINT:
-        log("EXC: ");
-        log(ExceptionName(SCause_.code_));
-        log(" sepc=");
-        logU64Hex(Epc_);
-        log("\n");
+        log("EXC: ", ExceptionName(SCause_.code_), " sepc=", HEX(Epc_), '\n');
         return Epc_ + 4U;
 
     case SyncException::ECALL_FROM_U_MODE:
     case SyncException::ECALL_FROM_S_MODE:
-        log("EXC: ");
-        log(ExceptionName(SCause_.code_));
-        log(" sepc=");
-        logU64Hex(Epc_);
-        log(" stval=");
-        logU64Hex(STval_);
-        log("\n");
+        log("EXC: ", ExceptionName(SCause_.code_), " sepc=", HEX(Epc_), " stval=", HEX(STval_), '\n');
         return Epc_ + 4U;
 
     case SyncException::ILLEGAL_INST:
@@ -297,8 +320,9 @@ extern "C" void s_trap_from_user(arch::trap::HartScratch *pScratch)
 {
     // Placeholder until U-mode processes exist: switch already done in asm.
     (void)pScratch;
-    dts::qemu::g_uart0.Puts("PANIC: U-mode trap not implemented\n");
-    while(true) {
+    dts::qemu::g_uart0.Puts("RVOS: PANIC: U-mode trap not implemented\n");
+
+    for(;;) {
         __asm__ volatile("wfi");
     }
 }

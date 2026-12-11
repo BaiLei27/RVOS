@@ -4,6 +4,9 @@
 .type _start, @function
 
 _start:
+    /* Entered in S-mode from OpenSBI: mask S-mode interrupts until init is done. */
+    csrci sstatus, 0x2
+
     /* The Global Pointer (GP) must be initialized first.
      * This is a mandatory requirement of the RISC-V architecture.
      */
@@ -49,9 +52,15 @@ _start:
     j 5b
 
 6:
+    /* .bss is zeroed above, so record the S-mode entry now. StartSupervisorMode()
+     * reads this to skip the M-mode CSR setup and mret that would fault. */
+    la t0, g_bootInSupervisorMode
+    li t1, 1
+    sd t1, 0(t0)
+
     call __libc_init_array
     call main
-    /* main' should not return on bare-metal */
+    /* main should not return on bare-metal; park the hart if it does. */
 
 7:
     wfi
