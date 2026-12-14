@@ -1,16 +1,19 @@
 /**
  * @file MMIO.hpp
  * @author Swan BaiLei27 (https://github.com/BaiLei27)
- * @brief 1. Template class over plain class/function: each instance’s bit-width is fixed at compile time (uint8_t/uint16_t/uint32_t).
-             giving type-safe access with full inlining and zero runtime overhead.
-          2. Wraps volatile T*: guarantees every access is treated as a hardware operation – the compiler cannot optimize it away.
-          3. Member functions: read()/write() for clear register I/O; setBits()/clearBits() for atomic read-modify-write without manual masking mistakes.
-          4. Object semantics: one MMIO object = one physical register, making drivers Self-documenting (e.g. lcr.write(0x03) is far clearer than a raw address macro).
+ * @brief Type-safe memory-mapped register access with zero runtime overhead.
+ *
+ * 1. Template class over plain class/function: each instance's bit-width is fixed at compile time (uint8_t/uint16_t/uint32_t),
+ *    giving type-safe access with full inlining and zero runtime overhead.
+ * 2. Wraps volatile T*: guarantees every access is treated as a hardware operation, so the compiler cannot optimize it away.
+ * 3. Member functions: Read()/Write() for clear register I/O; SetBits()/ClearBits() for atomic read-modify-write without manual masking mistakes.
+ * 4. Object semantics: one MMIO object = one physical register, making drivers self-documenting (e.g. lcr.Write(0x03) is far clearer than a raw address macro).
+ *
  * @version 0.1
- * @date 2026/05/17/23:05
+ * @ref
+ * @date 26-12-15-17:39 zte
  *
  * @copyright Copyright (c) 2026 Swan BaiLei27 <SwanBaiLei2Seven@foxmail.com>
- *
  */
 #pragma once
 
@@ -45,7 +48,7 @@ public:
     void ToggleBits(T mask) { *Addr_^= mask; }
 
     template <typename Self>
-    auto *GetAddr(this Self &&s) { return s.Addr_; }
+    auto *Addr(this Self &&s) { return s.Addr_; }
 
 private:
     volatile T *Addr_ {};
@@ -83,7 +86,7 @@ public:
     void ToggleBits(T mask) { Val_^= mask; }
 
     template <typename Self>
-    auto *GetAddr(this Self &&s) { return &s.Val_; }
+    auto *Addr(this Self &&s) { return &s.Val_; }
 
 private:
     volatile T Val_ {};
