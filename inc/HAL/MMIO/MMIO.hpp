@@ -18,19 +18,23 @@
 #pragma once
 
 #include <cstdint>
+#include <type_traits>
 
 template <typename T>
 class PMMIO {
+private:
+    volatile T *Addr_ {};
+
 public:
     explicit PMMIO(uintptr_t addr): Addr_(reinterpret_cast<volatile T *>(addr)) { }
 
     PMMIO &operator= (T val)
     {
-        this->Write(val);
+        Write(val);
         return *this;
     }
 
-    explicit operator T() const { return this->Read(); }
+    explicit operator T() const { return Read(); }
 
 public:
     T Read() const { return *Addr_; }
@@ -49,13 +53,13 @@ public:
 
     template <typename Self>
     auto *Addr(this Self &&s) { return s.Addr_; }
-
-private:
-    volatile T *Addr_ {};
 };
 
 template <typename T>
 class MMIO {
+private:
+    volatile T Val_ {};
+
 public:
     MMIO()                        = delete;
     ~MMIO()                       = delete;
@@ -68,7 +72,7 @@ public:
         return *this;
     }
 
-    explicit operator T() const { return this->Read(); }
+    explicit operator T() const { return Read(); }
 
 public:
     [[nodiscard]] T Read() const { return Val_; }
@@ -87,9 +91,33 @@ public:
 
     template <typename Self>
     auto *Addr(this Self &&s) { return &s.Val_; }
-
-private:
-    volatile T Val_ {};
 };
 
-// Date:26/05/17/23:09
+namespace mmio {
+
+template <typename T>
+    requires std::is_unsigned_v<T>
+[[nodiscard]] inline T Read(uintptr_t addr)
+{
+    return PMMIO<T>(addr).Read();
+}
+
+inline void Write(uintptr_t addr, auto val)
+    requires std::is_unsigned_v<decltype(val)>
+{
+    PMMIO<decltype(val)>(addr).Write(val);
+}
+
+inline void SetBits(uintptr_t addr, auto mask)
+    requires std::is_unsigned_v<decltype(mask)>
+{
+    PMMIO<decltype(mask)>(addr).SetBits(mask);
+}
+
+inline void ClearBits(uintptr_t addr, auto mask)
+    requires std::is_unsigned_v<decltype(mask)>
+{
+    PMMIO<decltype(mask)>(addr).ClearBits(mask);
+}
+
+} // namespace mmio
