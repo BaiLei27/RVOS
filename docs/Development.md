@@ -24,7 +24,7 @@ Source layout (actual directories):
 inc/
   Arch/CSR/CSRManager.hh        S-mode CSR access singleton
   Arch/Trap/Trap.hh             S-mode trap dispatch (per-hart)
-  HAL/Device/                   DevHandle/DevManager/IDevice/DeviceCRTP
+  HAL/Device/                   DevHandle/DevManager/IDevice/DevCRTP
   HAL/Drivers/Serial/           NS16550A/ISerial/UartConfig
   HAL/MMIO/MMIO.hpp             register read/write wrapper
   HAL/Bus/IBus.hh               (skeleton)
@@ -119,19 +119,19 @@ Singleton (`ISingleton<Manager>`), wraps S/M-mode CSR access.
 | `void WriteSstatus/WriteSepc/WriteStvec(uint64_t)` | Write CSR |
 | `void SetStimecmpIntervalTicks()` | `stimecmp = time + INTERVAL_TICKS` (SSTC periodic timer) |
 | `static bool IsFromSupervisorMode(uint64_t sstatus)` | Whether the trap came from S-mode (`SPP` bit) |
-| `static uint64_t Cpuid()` | Read `tp` to get the current hartid |
+| `static uint64_t CPUid()` | Read `tp` to get the current hartid |
 | `void EnableInterrupts()/DisableInterrupts()` | Global S-mode interrupt toggle (sstatus.SIE) |
 | `void EnableTimerInterrupt()/DisableTimerInterrupt()` | S-mode timer interrupt toggle (sie.STIE) |
 | `[[noreturn]] void StartSupervisorMode(void (*pEntry)())` | M→S transition (see boot flow) |
 
-**Private templates (compile-time CSR constants, single instruction)**: `writeCsr<Reg>`, `readCsr<Reg>`, `setCsrBits<Reg>` (`csrrs`), `clearCsrBits<Reg>` (`csrrc`).
+**Private templates (compile-time CSR constants, single instruction)**: `writeCSR<Reg>`, `readCSR<Reg>`, `setCSRBits<Reg>` (`csrrs`), `clearCSRBits<Reg>` (`csrrc`).
 To access a new CSR, just add an entry to the `Reg` enum and call the template — no runtime switch needed.
 
 **Key enums**: `Reg` (SSTATUS…STIMECMP), `SstatusFlag`, `SieFlag`, `MedelegFlag`, `MidelegFlag`, `MenvcfgFlag`, `McounterenFlag`, `PmpFlag`, `Timer` (`INTERVAL_TICKS=1'000'000`), `MstatusMppFlag`.
 
 ### 4.3 Arch/Trap — `arch::trap::SupervisorTrap` (`inc/Arch/Trap/Trap.hh`, `src/Arch/Trap/Trap.cc`)
 
-S-mode trap dispatch, **per-hart instance pool** (up to `G_kMaxHarts=8`), selected via `tp`/`Cpuid()`. Each instance holds the trap context: `Scause_` (union, bit63 = interrupt flag), `Epc_`, `Sstatus_`, `Stval_`, `HartId_`.
+S-mode trap dispatch, **per-hart instance pool** (up to `G_MaxHarts=8`), selected via `tp`/`CPUid()`. Each instance holds the trap context: `Scause_` (union, bit63 = interrupt flag), `Epc_`, `Sstatus_`, `Stval_`, `HartId_`.
 
 **Public interface**
 
@@ -169,7 +169,7 @@ Two device abstractions: **new-style (concept + type-erased Handle)** and **lega
 | `bool IsCharDevice()/IsSerialDevice()` | Capability query |
 | `explicit operator bool()` | Validity |
 
-**`dev::Manager` (`DevManager.hh`)** — device registry singleton, capacity `G_kMaxDevices=32`.
+**`dev::Manager` (`DevManager.hh`)** — device registry singleton, capacity `G_MaxDevices=32`.
 
 | Interface | Description |
 | ---- | ---- |
@@ -180,7 +180,7 @@ Two device abstractions: **new-style (concept + type-erased Handle)** and **lega
 
 **Legacy virtual interfaces**: `IDevice` (Init/Deinit/GetName/Suspend/Resume/Control), `IChar` (+GetChar/PutChar/Puts), `IBlock` (marker), `ISerial` (+SetConfig/GetConfig/GetIRQ). New code should prefer concept + Handle.
 
-**Static-polymorphic interfaces (`DeviceCRTP.hpp`, deducing-this)**: `Char` (`Puts(this Self&&, text)`), `Serial` (`SetConfig/GetConfig(this Self&&, …)` forwarded to the derived implementation + `virtual GetIRQ()`). Derived classes no longer need a template base argument.
+**Static-polymorphic interfaces (`DevCRTP.hpp`, deducing-this)**: `Char` (`Puts(this Self&&, text)`), `Serial` (`SetConfig/GetConfig(this Self&&, …)` forwarded to the derived implementation + `virtual GetIRQ()`). Derived classes no longer need a template base argument.
 
 **Concepts (`inc/Util/Concepts/DeviceCep.hh`)**: `DeviceLifecycle`, `CharReadable`, `CharWritable`, `CharDevice`, `SerialConfigurable`, `SerialDevice`; `BusCep.hh`: `hal::concepts::Bus`.
 
@@ -190,7 +190,7 @@ Two device abstractions: **new-style (concept + type-erased Handle)** and **lega
 
 | Interface | Description |
 | ---- | ---- |
-| `NS16550A(uintptr_t base, uint8_t irq)` / `(base, irq, uint32_t clockHz)` | Construct (with clock frequency) |
+| `NS16550A(uintptr_t base, uint16_t irq)` / `(base, irq, uint32_t clockHz)` | Construct (with clock frequency) |
 | `int Init()/void Deinit()` | Init/close (idempotent) |
 | `std::string_view GetName() const` | Device name |
 | `std::optional<uint8_t> GetChar()/int PutChar(uint8_t)` | Char read/write |
