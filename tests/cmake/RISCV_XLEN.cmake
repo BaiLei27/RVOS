@@ -69,6 +69,10 @@ function(AddRISCVTst target)
 
     add_executable(${target} ${ARG_SOURCES})
 
+    if(ClangFormat_FOUND)
+        FormatCode(${target})
+    endif()
+
     set(compileOpts
         ${specsFile}
         -march=${ARG_MARCH}

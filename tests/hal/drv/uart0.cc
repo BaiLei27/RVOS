@@ -7,7 +7,7 @@ namespace {
 
 NS16550A &g_uart0 = static_cast<NS16550A &>(dts::board::Uart0()); // Board UART instance.
 
-[[nodiscard]] volatile uint8_t *uartMmio() noexcept
+[[nodiscard]] volatile uint8_t *uartMMIO()
 {
     return reinterpret_cast<volatile uint8_t *>(dts::qemu::virt::G_NODES.BASE(dts::qemu::virt::NodeId::UART0));
 }
@@ -22,7 +22,7 @@ void testName(tst::Checks &chk)
     chk.Check(NS16550A::Name() == "uart0", "Name");
 }
 
-void testIrq(tst::Checks &chk)
+void testIRQ(tst::Checks &chk)
 {
     chk.Check(g_uart0.IRQ() == dts::qemu::virt::G_NODES.IRQ(dts::qemu::virt::NodeId::UART0), "IRQ");
 }
@@ -35,7 +35,7 @@ void testCharEmpty(tst::Checks &chk)
 void testTx(tst::Checks &chk)
 {
     chk.Check(g_uart0.PutChar('A') == 0, "PutChar");
-            putchar('\n');
+    putchar('\n');
     chk.Check(g_uart0.Puts("BC\n") == 0, "Puts");
 
     auto lsr= g_uart0.Regs()->lsr_.Read();
@@ -117,7 +117,7 @@ int main()
 
     testInit(chk);
     testName(chk);
-    testIrq(chk);
+    testIRQ(chk);
     testCharEmpty(chk);
     testTx(chk);
     testConfigDefaults(chk);

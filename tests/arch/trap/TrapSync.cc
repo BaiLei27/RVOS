@@ -1,8 +1,3 @@
-/**
- * @file Trap.cc
- * @brief S-mode synchronous trap tests (scause / sepc / stval after trap)
- */
-
 #include <print>
 #include <string_view>
 #include <array>
@@ -19,29 +14,29 @@ public:
     static void RunAll();
 
 private:
-    static constexpr uintptr_t G_kFaultAddress= 0x200U;
+    static constexpr uintptr_t G_FAULT_ADDRESS= 0x200U;
 
-    [[nodiscard]] static uint64_t readScause() noexcept;
-    [[nodiscard]] static uint64_t readSepc() noexcept;
-    [[nodiscard]] static uint64_t readStval() noexcept;
-    [[nodiscard]] static uint64_t syncCauseCode(uint64_t scause) noexcept;
-    [[nodiscard]] static bool isInterrupt(uint64_t scause) noexcept;
+    [[nodiscard]] static uint64_t readScause();
+    [[nodiscard]] static uint64_t readSepc();
+    [[nodiscard]] static uint64_t readStval();
+    [[nodiscard]] static uint64_t syncCauseCode(uint64_t scause);
+    [[nodiscard]] static bool isInterrupt(uint64_t scause);
 
-    static void triggerStoreAccessFault() noexcept;
-    static void triggerLoadAccessFault() noexcept;
-    static void triggerStoreMisaligned() noexcept;
-    static void triggerLoadMisaligned() noexcept;
-    static void triggerIllegalInst() noexcept;
-    static void triggerBreakpoint() noexcept;
-    static void triggerEcall() noexcept;
+    static void triggerStoreAccessFault();
+    static void triggerLoadAccessFault();
+    static void triggerStoreMisaligned();
+    static void triggerLoadMisaligned();
+    static void triggerIllegalInst();
+    static void triggerBreakpoint();
+    static void triggerEcall();
 
     struct Case {
         std::string_view label_;
         std::optional<SyncException> expect_;
-        void (*trigger_)() noexcept;
+        void (*trigger_)();
     };
 
-    static constexpr std::array<Case, 7> G_kCases {
+    static constexpr std::array<Case, 7> G_CASES {
         {
          { .label_= "store access fault", .expect_= SyncException::STORE_AMO_FAULT, .trigger_= triggerStoreAccessFault },
          { .label_= "load access fault", .expect_= SyncException::LOAD_ACCESS_FAULT, .trigger_= triggerLoadAccessFault },
@@ -58,48 +53,48 @@ private:
 
 void RunSyncTests();
 
-uint64_t SyncTrapTest::readScause() noexcept
+uint64_t SyncTrapTest::readScause()
 {
     uint64_t value= 0;
     __asm__ volatile("csrr %0, scause" : "=r"(value));
     return value;
 }
 
-uint64_t SyncTrapTest::readSepc() noexcept
+uint64_t SyncTrapTest::readSepc()
 {
     uint64_t value= 0;
     __asm__ volatile("csrr %0, sepc" : "=r"(value));
     return value;
 }
 
-uint64_t SyncTrapTest::readStval() noexcept
+uint64_t SyncTrapTest::readStval()
 {
     uint64_t value= 0;
     __asm__ volatile("csrr %0, stval" : "=r"(value));
     return value;
 }
 
-uint64_t SyncTrapTest::syncCauseCode(uint64_t scause) noexcept
+uint64_t SyncTrapTest::syncCauseCode(uint64_t scause)
 {
     return scause & 0x7FFF'FFFF'FFFF'FFFFULL;
 }
 
-bool SyncTrapTest::isInterrupt(uint64_t scause) noexcept
+bool SyncTrapTest::isInterrupt(uint64_t scause)
 {
     return (scause >> 63) != 0;
 }
 
-void SyncTrapTest::triggerStoreAccessFault() noexcept
+void SyncTrapTest::triggerStoreAccessFault()
 {
-    *reinterpret_cast<volatile int *>(G_kFaultAddress)= 100;
+    *reinterpret_cast<volatile int *>(G_FAULT_ADDRESS)= 100;
 }
 
-void SyncTrapTest::triggerLoadAccessFault() noexcept
+void SyncTrapTest::triggerLoadAccessFault()
 {
-    (void)*reinterpret_cast<volatile int *>(G_kFaultAddress);
+    (void)*reinterpret_cast<volatile int *>(G_FAULT_ADDRESS);
 }
 
-void SyncTrapTest::triggerStoreMisaligned() noexcept
+void SyncTrapTest::triggerStoreMisaligned()
 {
     alignas(8) static std::uint8_t s_buffer[16] {};
     __asm__ volatile(
@@ -110,7 +105,7 @@ void SyncTrapTest::triggerStoreMisaligned() noexcept
         : "memory", "t0");
 }
 
-void SyncTrapTest::triggerLoadMisaligned() noexcept
+void SyncTrapTest::triggerLoadMisaligned()
 {
     alignas(8) static std::uint8_t s_buffer[16] {};
     uint64_t tmp= 0;
@@ -122,17 +117,17 @@ void SyncTrapTest::triggerLoadMisaligned() noexcept
         : "memory", "t0");
 }
 
-void SyncTrapTest::triggerIllegalInst() noexcept
+void SyncTrapTest::triggerIllegalInst()
 {
     __asm__ volatile(".word 0x00000000");
 }
 
-void SyncTrapTest::triggerBreakpoint() noexcept
+void SyncTrapTest::triggerBreakpoint()
 {
     __asm__ volatile("ebreak");
 }
 
-void SyncTrapTest::triggerEcall() noexcept
+void SyncTrapTest::triggerEcall()
 {
     __asm__ volatile("ecall");
 }
@@ -172,12 +167,12 @@ void SyncTrapTest::runOne(const Case &tc)
 
 void SyncTrapTest::RunAll()
 {
-    for(int i= 0; const auto &e: G_kCases) {
+    for(int i= 0; const auto &e: G_CASES) {
         std::println("=== S-mode trap test (case {}) ===", i);
         runOne(e);
         ++i;
     }
-    // runOne(G_kCases[2]);
+    // runOne(G_Cases[2]);
     std::println("=== done ===");
 }
 
@@ -188,7 +183,7 @@ int main()
     using namespace arch; // NOLINT
 
     csr::Manager::Instance().StartSupervisorMode([] {
-        if(csr::Manager::Cpuid() == 0) {
+        if(csr::Manager::CPUid() == 0) {
             trap::SupervisorTrap::Init();
             std::println("Hello, RVOS SupervisorTrap");
             trap::SyncTrapTest::RunAll();
@@ -197,7 +192,7 @@ int main()
             while(trap::g_started == 0)
                 ;
             trap::SupervisorTrap::Init();
-            // std::println("hart {} starting...", arch::csr::Manager::Instance().Cpuid());
+            std::println("hart {} starting...", arch::csr::Manager::CPUid());
         }
     });
     return 0;
