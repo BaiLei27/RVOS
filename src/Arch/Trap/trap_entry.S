@@ -4,14 +4,27 @@
  * On entry the hardware has already:
  *   - saved the interrupted PC into sepc
  *   - updated sstatus: SPIE = SIE, SIE = 0, SPP = previous privilege mode
- * We save the caller-saved registers plus tp (Cpuid() reads it), call the
- * C++ dispatcher, restore them and sret.
+ *
+ * sscratch protocol (U-mode ready):
+ *   S-mode: sscratch == 0
+ *   U-mode: sscratch == &HartScratch { userSp, kernelSp, hartId, userT6 }
+ *
+ *   csrrw t6, sscratch, t6
+ *     t6==0  → from kernel; restore t6, keep current sp
+ *     t6!=0  → from user;   t6=&HartScratch, sscratch holds user t6
  */
 .section .text.svec_table, "ax", @progbits
 .align 4
 .globl s_trap_vector_base
 
 s_trap_vector_base:
+    csrrw   t6, sscratch, t6
+    bnez    t6, .Ltrap_from_user
+
+    /* Kernel path: sscratch holds interrupted t6; restore it and clear scratch. */
+    csrrw   t6, sscratch, zero
+
+.Ltrap_save:
     addi    sp, sp, -256
 
     sd      ra,  0(sp)
@@ -56,3 +69,18 @@ s_trap_vector_base:
 
     addi    sp, sp, 256
     sret
+
+/*
+ * U→S stub: switch to kernel stack from HartScratch, then park.
+ * Full GP save into a user TrapFrame lands with the process model.
+ * Offsets must match arch::trap::HartScratch.
+ */
+.Ltrap_from_user:
+    sd      sp, 0(t6)          /* userSp_ */
+    csrr    t0, sscratch
+    sd      t0, 24(t6)         /* userT6_ */
+    ld      sp, 8(t6)          /* kernelSp_ */
+    mv      a0, t6
+    call    s_trap_from_user
+1:
+    j       1b

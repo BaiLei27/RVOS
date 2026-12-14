@@ -1,10 +1,18 @@
 /**
  * @file CSRManager.hh
- * @brief Machine / supervisor CSR access (xv6 start.c style bring-up)
+ * @author Swan BaiLei27 (https://github.com/BaiLei27)
+ * @brief Machine / supervisor CSR access (xv6 start.c style bring-up).
+ *
+ * @version 0.1
+ * @ref
+ * @date 26-12-15-17:39 zte
+ *
+ * @copyright Copyright (c) 2026 Swan BaiLei27 <SwanBaiLei2Seven@foxmail.com>
  */
 #pragma once
 
 #include <cstdint>
+
 #include <ISingleton.hpp>
 
 namespace arch::csr {
@@ -57,7 +65,7 @@ enum class Reg : uint16_t {
 
 /* mstatus MPP — previous privilege for mret (xv6 riscv.h) */
 /// mstatus MPP field values — previous privilege mode for mret instruction
-enum class MstatusMppFlag : uint16_t {
+enum class MStatusMpp : uint16_t {
     MASK= 3 << 11, ///< MPP field mask (bits 12:11)
     M   = 3 << 11, ///< Previous mode was Machine mode
     S   = 1 << 11, ///< Previous mode was Supervisor mode
@@ -65,7 +73,7 @@ enum class MstatusMppFlag : uint16_t {
 };
 
 /// sstatus register flags — supervisor status register
-enum class SstatusFlag : uint16_t {
+enum class SStatus : uint16_t {
     SPP = 1 << 8, ///< Supervisor Previous Privilege mode
     SPIE= 1 << 5, ///< Supervisor Previous Interrupt Enable
     UPIE= 1 << 4, ///< User Previous Interrupt Enable
@@ -74,19 +82,19 @@ enum class SstatusFlag : uint16_t {
 };
 
 /// sie register flags — supervisor interrupt enable register
-enum class SieFlag : uint16_t {
+enum class Sie : uint16_t {
     SEIE= 1 << 9, ///< Supervisor External Interrupt Enable
     STIE= 1 << 5, ///< Supervisor Timer Interrupt Enable
 };
 
 /// satp register flags — supervisor address translation and protection
-enum class SatpFlag : uint64_t {
+enum class SAtp : uint64_t {
     SV39= 8ULL << 60, ///< Sv39: 39-bit virtual addressing (3-level page table)
 };
 
 /// Machine-mode Exception Delegation Register flags (medeleg)
 /// Controls which exceptions are delegated from M-mode to S-mode
-enum class MedelegFlag : uint16_t {
+enum class MEdeleg : uint16_t {
     ALL= 0xffffU, ///< Delegate all exceptions to S-mode
 
     // Instruction-related exceptions
@@ -113,7 +121,7 @@ enum class MedelegFlag : uint16_t {
 
 /// Machine-mode Interrupt Delegation Register flags (mideleg)
 /// Controls which interrupts are delegated from M-mode to S-mode
-enum class MidelegFlag : uint16_t {
+enum class MIdeleg : uint16_t {
     ALL= 0xffffU, ///< Delegate all interrupts to S-mode
 
     SSIP= 1U << 1, ///< Delegate Supervisor Software Interrupt Pending
@@ -122,13 +130,13 @@ enum class MidelegFlag : uint16_t {
 };
 
 /// Machine Environment Configuration Register flags (menvcfg)
-enum class MenvcfgFlag : uint64_t {
+enum class MEnvcfg : uint64_t {
     STCE= 1ULL << 63, ///< Supervisor Timer Compare Enable - enables stimecmp for S-mode
 };
 
 /// Machine Counter-Enable Register flags (mcounteren)
 /// Controls which performance counters are accessible from lower privilege modes
-enum class McounterenFlag : uint8_t {
+enum class MCounteren : uint8_t {
     TIME= 2, ///< Enable time counter access from S-mode/U-mode
 };
 
@@ -138,7 +146,7 @@ enum class Timer : uint32_t {
 };
 
 /// Physical Memory Protection flags
-enum class PmpFlag : uint64_t {
+enum class PMP : uint64_t {
     ADDR0_ALL     = 0x3fffffffffffffULL, ///< PMP address0 covering all memory
     CFG0_NAPOT_RWX= 0xfULL,              ///< PMP cfg0: NAPOT mode with Read/Write/Execute permissions
 };
@@ -148,69 +156,78 @@ class Manager: public ISingleton<Manager> {
 public:
     using ISingleton<Manager>::ISingleton;
 
-    Manager(const Manager &) noexcept            = delete;
-    Manager &operator= (const Manager &) noexcept= delete;
-    Manager(Manager &&) noexcept                 = delete;
-    Manager &operator= (Manager &&) noexcept     = delete;
-    ~Manager() noexcept                          = default;
+    Manager(const Manager &)            = delete;
+    Manager &operator= (const Manager &)= delete;
+    Manager(Manager &&)                 = delete;
+    Manager &operator= (Manager &&)     = delete;
+    ~Manager()                          = default;
 
 public:
-    [[nodiscard]] uint64_t ReadSstatus() noexcept;
-    [[nodiscard]] uint64_t ReadSepc() noexcept;
-    [[nodiscard]] uint64_t ReadScause() noexcept;
-    [[nodiscard]] uint64_t ReadStval() noexcept;
-    [[nodiscard]] uint64_t ReadTime() noexcept;
-    [[nodiscard]] uint64_t ReadMhartid() noexcept;
+    [[nodiscard]] uint64_t ReadSStatus();
+    [[nodiscard]] uint64_t ReadSEpc();
+    [[nodiscard]] uint64_t ReadSCause();
+    [[nodiscard]] uint64_t ReadSTval();
+    [[nodiscard]] uint64_t ReadTime();
+    /** Hart id from tp (set at boot). Do not csrr mhartid from S-mode. */
+    [[nodiscard]] uint64_t MHartId();
 
-    void WriteSstatus(uint64_t value) noexcept;
-    void WriteSepc(uint64_t value) noexcept;
-    void WriteStvec(uint64_t value) noexcept;
-    void SetStimecmpIntervalTicks() noexcept;
+    void WriteSStatus(uint64_t value);
+    void WriteSEpc(uint64_t value);
+    void WriteSTvec(uint64_t value);
+    void WriteSScratch(uint64_t value);
+    void SetStimecmpIntervalTicks();
 
-    [[nodiscard]] static bool IsFromSupervisorMode(uint64_t sstatus) noexcept;
+    [[nodiscard]] static bool IsFromSupervisorMode(uint64_t sstatus);
+    [[nodiscard]] static bool IsFromUserMode(uint64_t sstatus);
 
-    /* mepc <- entry, tp <- hartid, mret into S-mode. */
-    [[noreturn]] void StartSupervisorMode(void (*pEntry)()) noexcept;
-    [[nodiscard]] static uint64_t Cpuid() noexcept;
+    /**
+     * Privilege path is compile-time (RVOS_BOOT_OPENSBI), like Linux
+     * CONFIG_RISCV_M_MODE / Zephyr CONFIG_RISCV_S_MODE_EXTERNAL_SBI.
+     * -bios none: M→S via mret. -bios default: already S-mode, call entry.
+     */
+    [[noreturn]] void StartSupervisorMode(void (*pEntry)());
+    [[nodiscard]] static uint64_t CPUid();
 
     /** enable / disable S-mode interrupts (sstatus.SIE). */
-    void EnableInterrupts() noexcept;
-    void DisableInterrupts() noexcept;
+    void EnableInterrupts();
+    void DisableInterrupts();
 
     /** enable / disable the S-mode timer interrupt (sie.STIE). */
-    void EnableTimerInterrupt() noexcept;
-    void DisableTimerInterrupt() noexcept;
+    void EnableTimerInterrupt();
+    void DisableTimerInterrupt();
 
 private:
-    static void writeTp(uint64_t value) noexcept;
-    void initializeTimer() noexcept;
-    void setupPmp() noexcept;
-    void delegateIrqExceptionToSupervisorMode() noexcept;
+    static void writeTp(uint64_t value);
+#ifndef RVOS_BOOT_OPENSBI
+    void initializeTimer();
+    void setupPMP();
+    void delegateIRQExceptionToSupervisorMode();
+#endif
 
-    template <Reg Csr>
-    void writeCsr(uint64_t value) noexcept
+    template <Reg CSR>
+    void writeCSR(uint64_t value)
     {
-        __asm__ volatile("csrw %0, %1" : : "i"(static_cast<uint16_t>(Csr)), "r"(value) : "memory");
+        __asm__ volatile("csrw %0, %1" : : "i"(static_cast<uint16_t>(CSR)), "r"(value) : "memory");
     }
 
-    template <Reg Csr>
-    [[nodiscard]] uint64_t readCsr() noexcept
+    template <Reg CSR>
+    [[nodiscard]] uint64_t readCSR()
     {
         uint64_t value= 0;
-        __asm__ volatile("csrr %0, %1" : "=r"(value) : "i"(static_cast<uint16_t>(Csr)) : "memory");
+        __asm__ volatile("csrr %0, %1" : "=r"(value) : "i"(static_cast<uint16_t>(CSR)) : "memory");
         return value;
     }
 
-    template <Reg Csr>
-    void setCsrBits(uint64_t mask) noexcept
+    template <Reg CSR>
+    void setCSRBits(uint64_t mask)
     {
-        __asm__ volatile("csrrs zero, %0, %1" : : "i"(static_cast<uint16_t>(Csr)), "r"(mask) : "memory");
+        __asm__ volatile("csrrs zero, %0, %1" : : "i"(static_cast<uint16_t>(CSR)), "r"(mask) : "memory");
     }
 
-    template <Reg Csr>
-    void clearCsrBits(uint64_t mask) noexcept
+    template <Reg CSR>
+    void clearCSRBits(uint64_t mask)
     {
-        __asm__ volatile("csrrc zero, %0, %1" : : "i"(static_cast<uint16_t>(Csr)), "r"(mask) : "memory");
+        __asm__ volatile("csrrc zero, %0, %1" : : "i"(static_cast<uint16_t>(CSR)), "r"(mask) : "memory");
     }
 };
 
