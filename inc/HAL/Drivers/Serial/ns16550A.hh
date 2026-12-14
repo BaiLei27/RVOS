@@ -18,7 +18,7 @@
 #include <optional>
 #include <string_view>
 
-#include "Concepts/DeviceCep.hh"
+#include "Util/Concepts/DeviceCep.hh"
 #include "Device/DeviceCRTP.hpp"
 #include "MMIO/MMIO.hpp"
 

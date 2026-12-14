@@ -58,8 +58,9 @@ if(enableINST)
     add_dependencies(INST merge_compile_commands)
 endif()
 
-add_subdirectory(src/Arch)
+set(incBase ${CMAKE_SOURCE_DIR}/inc)
 add_subdirectory(src/HAL)
+add_subdirectory(src/Arch)
 add_subdirectory(src/Kernel)
 
 if(enableASM)
@@ -74,7 +75,6 @@ if(enableTests)
     add_subdirectory(tests)
 endif()
 
-# Must run after SetupCodeChecks() in subdirs have collected sources;
 # otherwise 'fmt' 'tidy' see an empty file list and are not created.
 DefineCodeChecksTargets("fmt" "tidy")
 

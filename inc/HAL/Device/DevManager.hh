@@ -9,7 +9,7 @@
 
 #include "Device/DevHandle.hpp"
 #include "Device/IDevice.hh"
-#include "ISingleton.hpp"
+#include "Util/ISingleton.hpp"
 
 namespace dev {
 
