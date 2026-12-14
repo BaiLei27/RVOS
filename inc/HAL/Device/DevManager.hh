@@ -13,20 +13,30 @@
 #include <array>
 #include <cstddef>
 
-#include "Device/DevHandle.hpp"
+#include "Device/Console.hpp"
 #include "Device/IDevice.hh"
 #include "Util/ISingleton.hpp"
 
 namespace dev {
 
 class Manager: public ISingleton<Manager> {
+private:
+    static constexpr size_t G_MAX_DEVICES { 32 }; // Registry capacity; sizes Entries_ below.
+
+    struct Entry {
+        dev::Handle devHandle_;
+        IDevice *pLegacy_ {};
+    };
+
+    std::array<Entry, G_MAX_DEVICES> Entries_ {};
+    dev::Console Console_ {};
+    size_t Count_ {};
+
 public:
     // explicit Manager(Access a): ISingleton<Manager>(a) { } // This is the only valid singleton entry for construction.
     using ISingleton<Manager>::ISingleton;
 
 public:
-    static constexpr std::size_t G_MAX_DEVICES { 32 };
-
     int Register(const dev::Handle &handle);
     int Register(IDevice *pDev);
 
@@ -36,16 +46,17 @@ public:
     [[nodiscard]] dev::Handle FindHandle(std::string_view name) const;
     IDevice *Find(std::string_view name) const;
 
-    [[nodiscard]] std::size_t Count() const;
+    /// Register a console backed by the named char device (the UART).
+    int SetConsole(std::string_view name);
 
-private:
-    struct Entry {
-        dev::Handle devHandle_;
-        IDevice *pLegacy_ {};
-    };
+    /// The system console; unbound when SetConsole was not called.
+    template <typename Self>
+    auto &&Console(this Self &&self)
+    {
+        return self.Console_;
+    }
 
-    std::array<Entry, G_MAX_DEVICES> Entries_ {};
-    size_t Count_ { 0 };
+    [[nodiscard]] size_t Count() const;
 };
 
 } // namespace dev

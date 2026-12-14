@@ -79,6 +79,16 @@ IDevice *dev::Manager::Find(std::string_view name) const
     return nullptr;
 }
 
+int dev::Manager::SetConsole(std::string_view name)
+{
+    const dev::Handle HANDLE= FindHandle(name);
+    if(!HANDLE || !HANDLE.IsCharDevice()) {
+        return -1;
+    }
+    Console_.Bind(HANDLE);
+    return 0;
+}
+
 std::size_t dev::Manager::Count() const
 {
     return Count_;
