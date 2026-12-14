@@ -61,4 +61,13 @@ public:
     }
 
     [[nodiscard]] virtual uint16_t IRQ() const { return IRQ_; }
+
+    /// Board/kernel talk to Serial&, not a concrete UART IP.
+    virtual void EnableRxIRQ() { }
+
+    virtual void EnableTxIRQ() { }
+
+    virtual void DisableIRQ() { }
+
+    virtual void HandleIRQ() { }
 };
