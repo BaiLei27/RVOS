@@ -15,7 +15,7 @@ extern "C" void s_trap_vector_base(void);
 namespace arch::trap {
 
 namespace {
-void (*g_tickHandler)() noexcept = nullptr;
+    void (*g_tickHandler)() noexcept= nullptr;
 } // namespace
 
 std::string_view SupervisorTrap::ExceptionName(uint64_t code) noexcept

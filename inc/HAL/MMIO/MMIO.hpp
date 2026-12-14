@@ -21,6 +21,9 @@
 
 template <typename T>
 class PMMIO {
+private:
+    volatile T *Addr_ {};
+
 public:
     explicit PMMIO(uintptr_t addr): Addr_(reinterpret_cast<volatile T *>(addr)) { }
 
@@ -49,13 +52,13 @@ public:
 
     template <typename Self>
     auto *Addr(this Self &&s) { return s.Addr_; }
-
-private:
-    volatile T *Addr_ {};
 };
 
 template <typename T>
 class MMIO {
+private:
+    volatile T Val_ {};
+
 public:
     MMIO()                        = delete;
     ~MMIO()                       = delete;
@@ -87,9 +90,38 @@ public:
 
     template <typename Self>
     auto *Addr(this Self &&s) { return &s.Val_; }
-
-private:
-    volatile T Val_ {};
 };
 
-// Date:26/05/17/23:09
+namespace mmio {
+
+[[nodiscard]] inline uint32_t Read32(uintptr_t addr)
+{
+    return PMMIO<uint32_t>(addr).Read();
+}
+
+inline void Write32(uintptr_t addr, uint32_t val)
+{
+    PMMIO<uint32_t>(addr).Write(val);
+}
+
+inline void SetBits32(uintptr_t addr, uint32_t mask)
+{
+    PMMIO<uint32_t>(addr).SetBits(mask);
+}
+
+inline void ClearBits32(uintptr_t addr, uint32_t mask)
+{
+    PMMIO<uint32_t>(addr).ClearBits(mask);
+}
+
+[[nodiscard]] inline uint64_t Read64(uintptr_t addr)
+{
+    return PMMIO<uint64_t>(addr).Read();
+}
+
+inline void Write64(uintptr_t addr, uint64_t val)
+{
+    PMMIO<uint64_t>(addr).Write(val);
+}
+
+} // namespace mmio
