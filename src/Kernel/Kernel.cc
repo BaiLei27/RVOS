@@ -1,13 +1,13 @@
 #include "CSR/CSRManager.hh"
 #include "Trap/Trap.hh"
-#include "Platform/MemLayout.hh"
+#include "Platform/Board.hh"
 #include "Kernel/Kernel.hh"
 
 int Kernel::boardInit()
 {
     PdevMgr_= &dev::Manager::Instance();
 
-    if(PdevMgr_->Register(dev::Handle { dts::qemu::g_uart0 }) != 0) {
+    if(dts::board::RegisterDevices(*PdevMgr_) != 0) {
         return -1;
     }
     if(PdevMgr_->InitAll() != 0) {
@@ -26,12 +26,15 @@ int Kernel::init()
         return -1;
     }
 
-    if(!dev::Manager::Instance().FindHandle("uart0")) {
+    dev::Handle uart= dev::Manager::Instance().FindHandle("uart0");
+    if(!uart) {
         return -1;
     }
 
-    if(dts::qemu::g_uart0.Puts("RVOS: NS16550 (uart0) ready\n") != 0) {
-        return -1;
+    for(char c: std::string_view { "RVOS: NS16550 (uart0) ready\n" }) {
+        if(uart.PutChar(static_cast<uint8_t>(c)) != 0) {
+            return -1;
+        }
     }
 
     Ready_= true;
