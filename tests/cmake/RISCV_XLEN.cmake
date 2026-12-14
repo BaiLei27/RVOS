@@ -103,7 +103,7 @@ function(AddRISCVTst target)
         target_link_libraries(${target} PRIVATE ${ARG_LINK_LIBS})
     endif()
 
-    GenerateASMFile(${target} "-DCS")
+    GenerateASMFile(${target} "-dCS")
     RunInQEMU(${target})
 
     add_test(

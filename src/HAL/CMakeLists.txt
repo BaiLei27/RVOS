@@ -9,9 +9,30 @@ set(halIncDir
     ${incBase}/Util
 )
 
+# Board selection is a compile-time decision: each board supplies its own
+# Platform/<board>/<Board>.{hh,cc} implementing the dts::board contract.
+# Example: -DRVOS_BOARD=qemu/Virt (default) or -DRVOS_BOARD=qemu/SifiveU.
+set(RVOS_BOARD "qemu/Virt" CACHE STRING "Target board path under Platform/ (e.g. qemu/Virt)")
+
 add_library(${module} STATIC
+    ${incBase}/HAL/Drivers/Intc/Plic.hh
+    Drivers/Intc/Plic.cc
+
+    ${incBase}/HAL/Drivers/Intc/Aplic.hh
+    Drivers/Intc/Aplic.cc
+
+    ${incBase}/HAL/Drivers/Intc/Clint.hh
+    Drivers/Intc/Clint.cc
+
     Device/DevManager.cc
     Drivers/Serial/ns16550A.cc
+
+    ${incBase}/Platform/DevTrees.hh
+    Platform/DevTrees.cc
+
+    ${incBase}/Platform/Board.hh
+    ${incBase}/Platform/${RVOS_BOARD}.hh
+    Platform/${RVOS_BOARD}.cc
 )
 
 target_include_directories(${module} PUBLIC ${halIncDir})
