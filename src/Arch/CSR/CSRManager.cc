@@ -1,142 +1,170 @@
 #include "CSR/CSRManager.hh"
 
-#include <bit>
-#include <cstdint>
+#ifdef RVOS_BOOT_OPENSBI
+/**
+ * DTB physical address from OpenSBI hand-off (a1). Not a mode flag — payload
+ * only, same role as Linux early DT pointer.
+ */
+extern "C" {
+    volatile uint64_t g_bootDtb= 0;
+}
+#endif
 
 namespace arch::csr {
 
-uint64_t Manager::ReadSstatus() noexcept
+uint64_t Manager::ReadSStatus()
 {
-    return readCsr<Reg::SSTATUS>();
+    return Read<SReg::SSTATUS>();
 }
 
-uint64_t Manager::ReadSepc() noexcept
+uint64_t Manager::ReadSEpc()
 {
-    return readCsr<Reg::SEPC>();
+    return Read<SReg::SEPC>();
 }
 
-uint64_t Manager::ReadScause() noexcept
+uint64_t Manager::ReadSCause()
 {
-    return readCsr<Reg::SCAUSE>();
+    return Read<SReg::SCAUSE>();
 }
 
-uint64_t Manager::ReadStval() noexcept
+uint64_t Manager::ReadSTval()
 {
-    return readCsr<Reg::STVAL>();
+    return Read<SReg::STVAL>();
 }
 
-uint64_t Manager::ReadTime() noexcept
+uint64_t Manager::ReadTime()
 {
-    return readCsr<Reg::TIME>();
+    return Read<UReg::TIME>();
 }
 
-uint64_t Manager::ReadMhartid() noexcept
+uint64_t Manager::MHartId()
 {
-    return readCsr<Reg::MHARTID>();
+    // Current privilege is not readable from any CSR (RISC-V intentional).
+    // After early boot, hartid lives in tp (OpenSBI: a0; -bios none: mhartid→tp).
+    return CPUid();
 }
 
-void Manager::WriteSstatus(uint64_t value) noexcept
+void Manager::WriteSStatus(uint64_t value)
 {
-    writeCsr<Reg::SSTATUS>(value);
+    Write<SReg::SSTATUS>(value);
 }
 
-void Manager::WriteSepc(uint64_t value) noexcept
+void Manager::WriteSEpc(uint64_t value)
 {
-    writeCsr<Reg::SEPC>(value);
+    Write<SReg::SEPC>(value);
 }
 
-void Manager::WriteStvec(uint64_t value) noexcept
+void Manager::WriteSTvec(uint64_t value)
 {
-    writeCsr<Reg::STVEC>(value);
+    Write<SReg::STVEC>(value);
 }
 
-void Manager::SetStimecmpIntervalTicks() noexcept
+void Manager::WriteSScratch(uint64_t value)
 {
-    writeCsr<Reg::STIMECMP>(ReadTime() + static_cast<uint64_t>(Timer::INTERVAL_TICKS));
+    Write<SReg::SSCRATCH>(value);
 }
 
-bool Manager::IsFromSupervisorMode(uint64_t sstatus) noexcept
+void Manager::SetStimecmpIntervalTicks()
 {
-    return (sstatus & static_cast<uint64_t>(SstatusFlag::SPP)) != 0;
+    Write<SReg::STIMECMP>(Read<UReg::TIME>() + static_cast<uint64_t>(Timer::INTERVAL_TICKS));
 }
 
-void Manager::delegateIrqExceptionToSupervisorMode() noexcept
+bool Manager::IsFromSupervisorMode(uint64_t sstatus)
 {
-    writeCsr<Reg::MEDELEG>(static_cast<uint64_t>(MedelegFlag::ALL));
-    writeCsr<Reg::MIDELEG>(static_cast<uint64_t>(MidelegFlag::ALL));
-    setCsrBits<Reg::SIE>(static_cast<uint64_t>(SieFlag::SEIE) | static_cast<uint64_t>(SieFlag::STIE));
+    return (sstatus & static_cast<uint64_t>(SStatus::SPP)) != 0;
 }
 
-void Manager::setupPmp() noexcept
+bool Manager::IsFromUserMode(uint64_t sstatus)
 {
-    writeCsr<Reg::PMPADDR0>(static_cast<uint64_t>(PmpFlag::ADDR0_ALL));
-    writeCsr<Reg::PMPCFG0>(static_cast<uint64_t>(PmpFlag::CFG0_NAPOT_RWX));
+    return (sstatus & static_cast<uint64_t>(SStatus::SPP)) == 0;
 }
 
-void Manager::initializeTimer() noexcept
+#ifdef RVOS_BOOT_OPENSBI
+
+void Manager::StartSupervisorMode(void (*pEntry)())
 {
-    setCsrBits<Reg::MENVCFG>(static_cast<uint64_t>(MenvcfgFlag::STCE));
-    setCsrBits<Reg::MCOUNTEREN>(static_cast<uint64_t>(McounterenFlag::TIME));
+    // S-mode payload: SReg/UReg only — MReg fails xCSR under OpenSBI.
+    Write<SReg::SATP>(0);
+    SetBits<SReg::SIE>(static_cast<uint64_t>(SIe::SEIE) | static_cast<uint64_t>(SIe::STIE));
     SetStimecmpIntervalTicks();
-}
-
-void Manager::StartSupervisorMode(void (*pEntry)()) noexcept
-{
-    // set M Previous Privilege mode to Supervisor, for mret.
-    uint64_t mstatus= readCsr<Reg::MSTATUS>();
-    mstatus&= ~static_cast<uint64_t>(MstatusMppFlag::MASK);
-    mstatus|= static_cast<uint64_t>(MstatusMppFlag::S);
-    // set M Exception Program Counter to entry, for mret.
-    writeCsr<Reg::MEPC>(std::bit_cast<uint64_t>(pEntry));
-
-    writeCsr<Reg::MSTATUS>(mstatus);
-
-    // disable paging for now.
-    writeCsr<Reg::SATP>(0);
-    // delegate all interrupts and exceptions to supervisor mode.
-    delegateIrqExceptionToSupervisorMode();
-    // configure Physical Memory Protection to give supervisor mode
-    // access to all of physical memory.
-    setupPmp();
-    // ask for clock interrupts.
-    initializeTimer();
-
-    // keep each CPU's hartid in its tp register, for cpuid().
-    writeTp(ReadMhartid());
-    // switch to supervisor mode and jump to pEntry().
-    __asm__ volatile("mret");
+    pEntry();
     __builtin_unreachable();
 }
 
-uint64_t Manager::Cpuid() noexcept
+#else
+
+void Manager::delegateIRQExceptionToSupervisorMode()
+{
+    Write<MReg::MEDELEG>(static_cast<uint64_t>(MEdeleg::ALL));
+    Write<MReg::MIDELEG>(static_cast<uint64_t>(MIdeleg::ALL));
+    SetBits<SReg::SIE>(static_cast<uint64_t>(SIe::SEIE) | static_cast<uint64_t>(SIe::STIE));
+}
+
+void Manager::setupPMP()
+{
+    Write<MReg::PMPADDR0>(static_cast<uint64_t>(PMP::ADDR0_ALL));
+    Write<MReg::PMPCFG0>(static_cast<uint64_t>(PMP::CFG0_TOR_RWX));
+}
+
+void Manager::initializeTimer()
+{
+    SetBits<MReg::MENVCFG>(static_cast<uint64_t>(MEnvcfg::STCE));
+    SetBits<MReg::MCOUNTEREN>(static_cast<uint64_t>(MCounteren::TIME));
+    SetStimecmpIntervalTicks();
+}
+
+void Manager::StartSupervisorMode(void (*pEntry)())
+{
+    // M→S bring-up: MReg allowed only in this build; then SReg after mret.
+    uint64_t mstatus= Read<MReg::MSTATUS>();
+    mstatus&= ~static_cast<uint64_t>(MStatusMPP::MASK);
+    mstatus|= static_cast<uint64_t>(MStatusMPP::S);
+    Write<MReg::MEPC>(reinterpret_cast<uint64_t>(pEntry));
+    Write<MReg::MSTATUS>(mstatus);
+
+    Write<SReg::SATP>(0);
+    delegateIRQExceptionToSupervisorMode();
+    setupPMP();
+    initializeTimer();
+
+    writeTp(Read<MReg::MHARTID>());
+    __asm__ volatile("mret");
+
+    __builtin_unreachable();
+}
+
+#endif // RVOS_BOOT_OPENSBI
+
+uint64_t Manager::CPUid()
 {
     uint64_t hartid= 0;
     __asm__ volatile("mv %0, tp" : "=r"(hartid));
     return hartid;
 }
 
-void Manager::writeTp(uint64_t value) noexcept
+void Manager::writeTp(uint64_t value)
 {
     __asm__ volatile("mv tp, %0" : : "r"(value));
 }
 
-void Manager::EnableInterrupts() noexcept
+void Manager::EnableInterrupts()
 {
-    setCsrBits<Reg::SSTATUS>(static_cast<uint64_t>(SstatusFlag::SIE));
+    SetBits<SReg::SSTATUS>(static_cast<uint64_t>(SStatus::SIE));
 }
 
-void Manager::DisableInterrupts() noexcept
+void Manager::DisableInterrupts()
 {
-    clearCsrBits<Reg::SSTATUS>(static_cast<uint64_t>(SstatusFlag::SIE));
+    ClearBits<SReg::SSTATUS>(static_cast<uint64_t>(SStatus::SIE));
 }
 
-void Manager::EnableTimerInterrupt() noexcept
+void Manager::EnableTimerInterrupt()
 {
-    setCsrBits<Reg::SIE>(static_cast<uint64_t>(SieFlag::STIE));
+    SetBits<SReg::SIE>(static_cast<uint64_t>(SIe::STIE));
 }
 
-void Manager::DisableTimerInterrupt() noexcept
+void Manager::DisableTimerInterrupt()
 {
-    clearCsrBits<Reg::SIE>(static_cast<uint64_t>(SieFlag::STIE));
+    ClearBits<SReg::SIE>(static_cast<uint64_t>(SIe::STIE));
 }
+
 } // namespace arch::csr
