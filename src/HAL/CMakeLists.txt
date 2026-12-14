@@ -1,8 +1,11 @@
 
 set(module HAL)
+
+# Device/ Drivers/ MMIO/ Platform/ live under inc/HAL or inc (Platform/...),
+# Concepts/ and ISingleton.hpp are reached via "Util/..." from the inc root.
 set(halIncDir
-    ${CMAKE_SOURCE_DIR}/inc/HAL
-    ${CMAKE_SOURCE_DIR}/inc/Util
+    ${incBase}
+    ${incBase}/HAL
 )
 
 add_library(${module} STATIC
@@ -16,3 +19,4 @@ target_compile_options(${module} PRIVATE
     ${_64bitCommonOpts}
     ${specsFile}
 )
+SetupCodeChecks(${module})

@@ -5,7 +5,6 @@ set(HALTestInc
     ${CMAKE_SOURCE_DIR}/inc/Arch
     ${CMAKE_SOURCE_DIR}/inc/HAL
     ${CMAKE_SOURCE_DIR}/inc/Platform
-    ${CMAKE_SOURCE_DIR}/inc/Util
     ${CMAKE_SOURCE_DIR}/tests/inc
 )
 

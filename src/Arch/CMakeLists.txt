@@ -1,9 +1,14 @@
 
 set(module Arch)
+# Only paths this module actually includes: CSR/ Trap/ (Arch),
+# Concepts/ ISingleton are reached via "Util/..." from the inc root.
+# Platform/ is reached via "-I inc" (Platform/...).
 set(incArch
-    ${CMAKE_SOURCE_DIR}/inc/Arch
-    ${CMAKE_SOURCE_DIR}/inc/Util
+    ${incBase}
+    ${incBase}/Arch
+    ${incBase}/HAL
 )
+
 set(bootPath ${CMAKE_CURRENT_LIST_DIR}/Boot CACHE PATH "boot entry directory")
 set(linkerPath ${CMAKE_CURRENT_LIST_DIR}/Linker CACHE PATH "Linker script directory")
 

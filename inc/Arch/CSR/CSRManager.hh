@@ -5,7 +5,7 @@
 #pragma once
 
 #include <cstdint>
-#include <ISingleton.hpp>
+#include "Util/ISingleton.hpp"
 
 namespace arch::csr {
 enum class Reg : uint16_t {
