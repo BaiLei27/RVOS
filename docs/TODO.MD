@@ -89,16 +89,19 @@
 
 # [RVOS]
 
-> Current status summary (updated 2026-09-30)
+> Current status summary (updated 2026-12-21)
 >
 > **Done**
 > * Boot: picolibc link/startup (text/data/bss/stack/heap) + UART early print
-> * S-mode Trap: direct-mode stvec entry (`trap_entry.S`), dispatch (exception/interrupt), `SetTickHandler()` tick hook
-> * Interrupt/Timer: SSTC `stimecmp` timer + `sstatus/sie` interrupt toggles (`CSRManager`)
-> * HAL: device manager (`DevManager`/`DevHandle`), NS16550A UART driver, MMIO register wrapper, CRTP→deducing-this char/serial interfaces
+> * S-mode Trap: direct-mode stvec entry (`trap_entry.S`), dispatch (exception/interrupt), `SetTickHandler()` / `SetIRQHandler()` hooks, per-hart instance pool, U-mode sscratch frame layout
+> * Interrupt/Timer: SSTC `stimecmp` timer + `sstatus/sie` interrupt toggles (`CSRManager`), typed CSR enums + single-instruction templates
+> * HAL/Interrupt: PLIC / APLIC / CLINT drivers, device-tree node tables (`DevTrees`/`NodeTable`), board contract (`Board.hh`), compile-time board selection (`-DRVOS_BOARD`)
+> * HAL/Console: `dev::Console` singleton over a type-erased `Handle` backend, `LineDiscipline` (backspace/kill-line), variadic `Printk` with `HEX`/`DEC`
+> * HAL/Serial: NS16550A UART driver (polled + interrupt-driven RX/TX with soft FIFO), MMIO register wrapper, deducing-this `Char`/`Serial` bases, `util::CircBuffer`, `util::ISingleton`
+> * Build: `fmt`/`tidy` code-check targets cover HAL/Arch/Kernel and test targets
 >
 > **Not started**
-> * Memory management, task/context switching, multitasking & scheduler, synchronization primitives (lock/semaphore/queue), soft timers, syscalls, PLIC/peripheral interrupts
+> * Memory management, task/context switching, multitasking & scheduler, synchronization primitives (lock/semaphore/queue), soft timers, syscalls, U-mode processes
 >
 > See `docs/Development.md` for feature and interface details.
 
@@ -221,7 +224,7 @@
 ### 5.3 异常处理
 
 * [x] Illegal instruction panic
-* [x] load/store fault report (currently halts, no detail output)
+* [x] load/store fault report (`panic()` prints scause/sepc/stval, then halts)
 * [ ] ecall as syscall entry (currently only `sepc += 4` then returns, no syscall dispatch)
 
 ---
@@ -238,14 +241,14 @@
 
 ### 6.2 IRQ 框架
 
-* [ ] irq_register(irqno, handler)
-* [ ] irq_enable / irq_disable
-* [ ] 默认处理程序
+* [x] irq_register(irqno, handler) (`SupervisorTrap::SetIRQHandler`, 0..31)
+* [x] irq_enable / irq_disable (`Serial::EnableRxIRQ`/`EnableTxIRQ`/`DisableIRQ`)
+* [x] 默认处理程序 (`handleExternal` prints "unhandled irq=" for unregistered IRQs)
 
 ### 6.3 外设中断支持
 
-* [ ] UART RX/TX（可选）
-* [ ] PLIC 支持（如 QEMU 或 SoC）
+* [x] UART RX/TX (`NS16550A::HandleIRQ` → `Console::Intr`, soft TX FIFO drain)
+* [x] PLIC 支持 (`Drivers/Intc/Plic`, also `Aplic`/`Clint`; `dts::board::ActiveIntc`)
 
 ---
 
@@ -366,7 +369,7 @@
 ---
 
 * 软件 watchdog
-* [x] Device driver HAL (`DevManager`/`DevHandle`/`NS16550A`/`MMIO`/deducing-this `Char`/`Serial`)
+* [x] Device driver HAL (`DevHandle`/`Console`/`NS16550A`/`MMIO`/PLIC/APLIC/CLINT/deducing-this `Char`/`Serial`, device-tree `NodeTable`)
 * Shell 命令行
 * 动态任务加载
 * VFS 文件系统
