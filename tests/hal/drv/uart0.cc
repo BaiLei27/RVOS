@@ -1,14 +1,15 @@
 #include "Drivers/Serial/ns16550A.hh"
-#include "Platform/MemLayout.hh"
+#include "Platform/Board.hh"
+#include "Platform/qemu/Virt.hh"
 #include "Checks.hpp"
 
 namespace {
 
-using dts::qemu::g_uart0;
+NS16550A &g_uart0 = dts::board::Uart0(); // Board UART instance.
 
 [[nodiscard]] volatile uint8_t *uartMmio() noexcept
 {
-    return reinterpret_cast<volatile uint8_t *>(dts::qemu::G_UART0_BASE);
+    return reinterpret_cast<volatile uint8_t *>(dts::qemu::virt::G_NODES.Base(dts::qemu::virt::NodeId::UART0));
 }
 
 void testInit(tst::Checks &chk)
@@ -23,7 +24,7 @@ void testName(tst::Checks &chk)
 
 void testIrq(tst::Checks &chk)
 {
-    chk.Check(g_uart0.GetIRQ() == static_cast<int>(dts::qemu::G_UART0_IRQ), "GetIRQ");
+    chk.Check(g_uart0.GetIRQ() == static_cast<int>(dts::qemu::virt::G_NODES.Irq(dts::qemu::virt::NodeId::UART0)), "GetIRQ");
 }
 
 void testGetCharEmpty(tst::Checks &chk)

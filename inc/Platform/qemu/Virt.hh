@@ -1,12 +1,23 @@
 /**
- * @file MemoryMap.hh
- * @brief QEMU virt machine physical memory map (board-specific)
+ * @file Virt.hh
+ * @author Swan BaiLei27 (https://github.com/BaiLei27)
+ * @brief QEMU virt board node table (compile-time selected via -DRVOS_BOARD).
+ *
+ * The generic dts::Node model lives in Platform/DevTrees.hh and the board
+ * contract in Platform/Board.hh; this header is the QEMU-virt-specific node
+ * table. Upper layers use dts::board::* and never include this file.
+ *
+ * @version 0.1
+ * @ref
+ * @date 26-12-15-17:39 zte
+ *
+ * @copyright Copyright (c) 2026 Swan BaiLei27 <SwanBaiLei2Seven@foxmail.com>
  */
 #pragma once
 
-#include <cstdint>
+#include "Platform/DevTrees.hh"
 
-#include "Drivers/Serial/ns16550A.hh"
+namespace dts::qemu::virt {
 
 /**
  * see https://github.com/qemu/qemu/blob/master/hw/riscv/virt.c, virt_memmap[]
@@ -41,14 +52,25 @@
  * 0x10001000 -- virtio disk
  * 0x80000000 -- boot ROM jumps here in machine mode, where we load our kernel
  */
-namespace dts::qemu {
+enum class NodeId : uint8_t {
+    UART0= 0,
+    VIRTIO,
+    CLINT,
+    PLIC,
+    APLIC_S,
+};
 
-inline constexpr uintptr_t G_UART0_BASE= 0x10000000;
-inline constexpr uint32_t G_UART0_SIZE = 0x100;
-inline constexpr uint8_t G_UART0_IRQ   = 10;
-/** QEMU models 16550 with classic 1.8432 MHz baud clock. */
-inline constexpr uint32_t G_UART0_CLOCK_HZ= 1843200;
+/// QEMU virt map; APLIC_S is only present when started with `-machine virt,aia=aplic`.
+inline constexpr NodeTable<NodeId, 5> G_NODES {
+    {
+     Node { .name_= "uart0", .compatible_= "ns16550a", .base_= 0x10000000UL, .size_= 0x100U, .irq_= 10U, .clockHz_= 1843200U },
+     Node { .name_= "virtio", .compatible_= "virtio,mmio", .base_= 0x10001000UL, .size_= 0x1000U, .irq_= 1U, .clockHz_= 0U },
+     Node { .name_= "clint", .compatible_= "sifive,clint0", .base_= 0x02000000UL, .size_= 0x10000U, .irq_= 0U, .clockHz_= 0U },
+     Node { .name_= "plic", .compatible_= "sifive,plic-1.0.0", .base_= 0x0c000000UL, .size_= 0x400000U, .irq_= 0U, .clockHz_= 0U },
+     Node { .name_= "aplic_s", .compatible_= "riscv,aplic", .base_= 0x0d000000UL, .size_= 0x8000U, .irq_= 0U, .clockHz_= 0U },
+     }
+};
 
-NS16550A g_uart0(G_UART0_BASE, G_UART0_IRQ, G_UART0_CLOCK_HZ);
+static_assert(std::to_underlying(NodeId::APLIC_S) + 1U == G_NODES.COUNT, "NodeId must cover every node"); // NOLINT
 
-} // namespace dts::qemu
+} // namespace dts::qemu::virt
