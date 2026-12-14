@@ -1,16 +1,16 @@
 /**
  * @file ns16550A.hh
  * @author Swan BaiLei27 (https://github.com/BaiLei27)
- * @brief NS16550A serial driver implementation
- * Ref: [1] TECHNICAL DATA ON 16550, http://byterunner.com/16550.html
+ * @brief NS16550A serial driver implementation.
+ *
+ * @version 0.1
+ * @ref [1] TECHNICAL DATA ON 16550, http://byterunner.com/16550.html
  *      [2] https://senjlearning.space/1-Theory/3-System/03-Operating-System/rCore-tutorial/9-IO-devices-management/30-UART-driver
  *      [3] https://github.com/zephyrproject-rtos/zephyr/blob/main/drivers/serial/uart_ns16550.c
  *      [4] https://www.lammertbies.nl/comm/info/serial-uart
- * @version 0.1
- * @date 2026/05/20/22:05
+ * @date 26-12-15-17:39 zte
  *
  * @copyright Copyright (c) 2026 Swan BaiLei27 <SwanBaiLei2Seven@foxmail.com>
- *
  */
 #pragma once
 
@@ -19,7 +19,7 @@
 #include <string_view>
 
 #include "Concepts/DeviceCep.hh"
-#include "Device/DeviceCRTP.hpp"
+#include "Device/DevCRTP.hpp"
 #include "MMIO/MMIO.hpp"
 
 namespace ns16x50 {
@@ -130,21 +130,21 @@ private:
     bool HasInit_ {};
 
 public:
-    NS16550A(uintptr_t base, uint8_t irq);
-    NS16550A(uintptr_t base, uint8_t irq, uint32_t clockHz);
+    NS16550A(uintptr_t base, uint16_t irq);
+    NS16550A(uintptr_t base, uint16_t irq, uint32_t clockHz);
 
 public:
     int Init();
     void Deinit();
-    [[nodiscard]] std::string_view GetName() const noexcept;
+    [[nodiscard]] std::string_view Name() const;
 
-    [[nodiscard]] std::optional<uint8_t> GetChar();
+    [[nodiscard]] std::optional<uint8_t> ReadChar();
     int PutChar(uint8_t c);
 
     int SetConfig(const drv::uart::Config &cfg);
-    int GetConfig(drv::uart::Config &cfg) const;
+    int Config(drv::uart::Config &cfg) const;
 
-    [[nodiscard]] ns16x50::Regs *GetRegs() const;
+    [[nodiscard]] ns16x50::Regs *Regs() const;
 
 private:
     bool matchesPowerUpDefaults() const;

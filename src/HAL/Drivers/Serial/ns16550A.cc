@@ -1,7 +1,7 @@
-// #include <cstdio>
+
 #include "Drivers/Serial/ns16550A.hh"
 
-NS16550A::NS16550A(uintptr_t base, uint8_t irq)
+NS16550A::NS16550A(uintptr_t base, uint16_t irq)
     : Serial(irq),
       Regs_(std::launder(reinterpret_cast<ns16x50::Regs *>(base))),
       PhysAddr_(base)
@@ -9,7 +9,7 @@ NS16550A::NS16550A(uintptr_t base, uint8_t irq)
     // Cfg_.baudRate_= 38400;
 }
 
-NS16550A::NS16550A(uintptr_t base, uint8_t irq, uint32_t clockHz): NS16550A(base, irq)
+NS16550A::NS16550A(uintptr_t base, uint16_t irq, uint32_t clockHz): NS16550A(base, irq)
 {
     ClockHz_= clockHz;
 }
@@ -46,12 +46,12 @@ void NS16550A::Deinit()
     HasInit_= false;
 }
 
-std::string_view NS16550A::GetName() const noexcept
+std::string_view NS16550A::Name() const
 {
     return "uart0";
 }
 
-std::optional<uint8_t> NS16550A::GetChar()
+std::optional<uint8_t> NS16550A::ReadChar()
 {
     if(!isRxReady()) {
         return std::nullopt;
@@ -81,7 +81,7 @@ int NS16550A::SetConfig(const drv::uart::Config &cfg)
     return 0;
 }
 
-int NS16550A::GetConfig(drv::uart::Config &cfg) const
+int NS16550A::Config(drv::uart::Config &cfg) const
 {
     cfg= Cfg_;
     return 0;
@@ -152,4 +152,4 @@ bool NS16550A::isRxReady() const { return (Regs_->lsr_.Read() & ns16x50::LSR::DR
 
 bool NS16550A::isTxEmpty() const { return (Regs_->lsr_.Read() & ns16x50::LSR::THE) != 0x00; }
 
-ns16x50::Regs *NS16550A::GetRegs() const { return Regs_; }
+ns16x50::Regs *NS16550A::Regs() const { return Regs_; }
