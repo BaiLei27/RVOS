@@ -17,6 +17,10 @@
             "miDebuggerServerAddress": "localhost:1234",
             "setupCommands": [
                 {
+                    "text": "break _start",
+                    "ignoreFailures": false
+                },
+                {
                     "text": "break main",
                     "ignoreFailures": false
                 },
@@ -51,10 +55,11 @@
             "program": "build-x86_64/src/Kernel/RVOS",
             "cwd": "${workspaceFolder}",
             "postRunCommands": [
-                // "breakpoint set -n _start",
+                "breakpoint set -n _start",
                 "breakpoint set -n main"
             ],
             "processCreateCommands": [
+                "settings set stop-disassembly-display always",
                 "settings set target.default-arch riscv64",
                 "settings set target.memory-module-load-level complete",
                 "gdb-remote localhost:1234",
