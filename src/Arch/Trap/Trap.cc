@@ -106,20 +106,20 @@ void SupervisorTrap::ArmUserScratch(HartScratch &scratch)
 
 [[noreturn]] void SupervisorTrap::panic(const char *pMsg)
 {
-    Console().Print("RVOS++: PANIC hart[",
-                    DEC(HartId_),
-                    "]: ",
-                    pMsg,
-                    " scause=",
-                    DEC(SCause_.code_),
-                    " (",
-                    ExceptionName(SCause_.code_),
-                    ")",
-                    " sepc=",
-                    HEX(Epc_),
-                    " stval=",
-                    HEX(STval_),
-                    '\n');
+    Console().Printk("RVOS++: PANIC hart[",
+                     DEC(HartId_),
+                     "]: ",
+                     pMsg,
+                     " scause=",
+                     DEC(SCause_.code_),
+                     " (",
+                     ExceptionName(SCause_.code_),
+                     ")",
+                     " sepc=",
+                     HEX(Epc_),
+                     " stval=",
+                     HEX(STval_),
+                     '\n');
 
     for(;;) {
         __asm__ volatile("wfi");
@@ -164,7 +164,7 @@ void SupervisorTrap::handleExternal()
     if(IRQ <= G_MAX_IRQ && nullptr != g_irqHandlers[IRQ]) {
         g_irqHandlers[IRQ]();
     } else {
-        Console().Print("IRQ: unhandled ", intc.Name(), " irq=", DEC(IRQ), '\n');
+        Console().Printk("IRQ: unhandled ", intc.Name(), " irq=", DEC(IRQ), '\n');
     }
 
     intc.Complete(HartId_, IRQ);
@@ -174,7 +174,7 @@ uint64_t SupervisorTrap::handleInterrupt(csr::Manager &csr)
 {
     switch(static_cast<InterruptCause>(SCause_.code_)) {
     case InterruptCause::SUPERVISOR_SOFTWARE:
-        Console().Print("IRQ: ", InterruptName(SCause_.code_), " hart=", DEC(HartId_), '\n');
+        Console().Printk("IRQ: ", InterruptName(SCause_.code_), " hart=", DEC(HartId_), '\n');
         break;
 
     case InterruptCause::SUPERVISOR_TIMER: {
@@ -190,11 +190,11 @@ uint64_t SupervisorTrap::handleInterrupt(csr::Manager &csr)
         break;
 
     case InterruptCause::COUNTER_OVERFLOW:
-        Console().Print("IRQ: ", InterruptName(SCause_.code_), " hart=", DEC(HartId_), '\n');
+        Console().Printk("IRQ: ", InterruptName(SCause_.code_), " hart=", DEC(HartId_), '\n');
         break;
 
     default:
-        Console().Print("IRQ: unknown cause=", DEC(SCause_.code_), " hart=", DEC(HartId_), '\n');
+        Console().Printk("IRQ: unknown cause=", DEC(SCause_.code_), " hart=", DEC(HartId_), '\n');
         break;
     }
     return Epc_;
@@ -206,12 +206,12 @@ uint64_t SupervisorTrap::handleException()
 
     switch(kind) {
     case SyncException::BREAKPOINT:
-        Console().Print("EXC: ", ExceptionName(SCause_.code_), " sepc=", HEX(Epc_), '\n');
+        Console().Printk("EXC: ", ExceptionName(SCause_.code_), " sepc=", HEX(Epc_), '\n');
         return Epc_ + 4U;
 
     case SyncException::ECALL_FROM_U_MODE:
     case SyncException::ECALL_FROM_S_MODE:
-        Console().Print("EXC: ", ExceptionName(SCause_.code_), " sepc=", HEX(Epc_), " stval=", HEX(STval_), '\n');
+        Console().Printk("EXC: ", ExceptionName(SCause_.code_), " sepc=", HEX(Epc_), " stval=", HEX(STval_), '\n');
         return Epc_ + 4U;
 
     case SyncException::ILLEGAL_INST:
@@ -244,7 +244,7 @@ extern "C" void s_trap_from_user(arch::trap::HartScratch *pScratch)
 {
     // Placeholder until U-mode processes exist: switch already done in asm.
     (void)pScratch;
-    dev::Console::Instance().Print("RVOS++: PANIC: U-mode trap not implemented\n");
+    dev::Console::Instance().Printk("RVOS++: PANIC: U-mode trap not implemented\n");
 
     for(;;) {
         __asm__ volatile("wfi");
