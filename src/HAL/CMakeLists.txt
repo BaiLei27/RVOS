@@ -26,7 +26,11 @@ add_library(${module} STATIC
     ${incBase}/HAL/Device/Console.hpp
     Device/Console.cc
 
-    Device/DevManager.cc
+    # Device/DevManager.cc
+
+    ${incBase}/HAL/Drivers/Serial/UartConfig.hh
+
+    ${incBase}/HAL/Drivers/Serial/ns16550A.hh
     Drivers/Serial/ns16550A.cc
 
     ${incBase}/HAL/MMIO/MMIO.hpp

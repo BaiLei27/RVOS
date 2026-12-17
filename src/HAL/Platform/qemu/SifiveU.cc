@@ -1,8 +1,8 @@
+#include "Device/Console.hpp"
 #include "Drivers/Intc/Aplic.hh"
 #include "Drivers/Intc/Clint.hh"
 #include "Drivers/Intc/Plic.hh"
 #include "Drivers/Serial/ns16550A.hh"
-#include "Device/DevManager.hh"
 #include "Platform/Board.hh"
 #include "Platform/qemu/SifiveU.hh"
 
@@ -58,9 +58,11 @@ void BindIntc()
     (void)Plic0().Init();
 }
 
-int RegisterDevices(dev::Manager &mgr)
+int BindConsole()
 {
-    return mgr.Register(dev::Handle { uart0Impl() });
+    NS16550A &uart= uart0Impl();
+    dev::Console::Instance().Bind(uart); // bind first: panics during Init still print
+    return uart.Init();
 }
 
 } // namespace dts::board

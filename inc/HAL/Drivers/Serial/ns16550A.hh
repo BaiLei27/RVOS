@@ -19,7 +19,7 @@
 #include <string_view>
 
 #include "Device/DevCRTP.hpp"
-#include "Util/Concepts/DevCep.hh"
+#include "Drivers/Serial/UartConfig.hh"
 #include "MMIO/MMIO.hpp"
 
 namespace ns16x50 {

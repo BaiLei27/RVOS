@@ -1,7 +1,9 @@
 /**
  * @file DevHandle.hpp
  * @author Swan BaiLei27 (https://github.com/BaiLei27)
- * @brief Type-erased device handle for the device registry (lifecycle + optional char + serial).
+ * @brief Type-erased device port (lifecycle + optional char + serial).
+ *
+ * Used by Console for a CharDevice backend without naming the concrete IP.
  *
  * @version 0.1
  * @ref
@@ -20,7 +22,7 @@
 
 namespace dev {
 
-/// Type-erased device port for dev::Manager (lifecycle + optional char + serial).
+/// Type-erased device port (lifecycle + optional char + serial).
 /// Not a device base class: it only exposes capabilities the wrapped object has.
 class Handle {
 private:

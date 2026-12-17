@@ -4,6 +4,8 @@ namespace dev {
 
 LdiscAction LineDiscipline::Input(uint8_t c)
 {
+    Erased_= 0;
+
     switch(c) {
     case '\b':
     case 0x7FU: // DEL
@@ -11,12 +13,15 @@ LdiscAction LineDiscipline::Input(uint8_t c)
             return LdiscAction::NONE;
         }
         --Count_;
+        Erased_= 1;
         return LdiscAction::BACKSPACE;
     case 0x15U: // Ctrl+U: kill line
         if(0U == Count_) {
             return LdiscAction::NONE;
         }
-        Count_= 0;
+        Erased_= Count_;
+        Count_ = 0;
+        Head_  = 0;
         return LdiscAction::KILL_LINE;
     default:
         break;
@@ -41,6 +46,69 @@ std::optional<uint8_t> LineDiscipline::Read()
     return C;
 }
 
+bool LineDiscipline::Empty() const
+{
+    return 0U == Count_;
+}
+
+size_t LineDiscipline::Erased() const
+{
+    return Erased_;
+}
+
+bool Console::HasBound() const
+{
+    return static_cast<bool>(Backing_);
+}
+
+void Console::SetPrompt(std::string_view prompt)
+{
+    Prompt_= prompt;
+    if(!Prompt_.empty()) {
+        Print(Prompt_);
+    }
+}
+
+void Console::echoAction(LdiscAction action, uint8_t c)
+{
+    switch(action) {
+    case LdiscAction::ECHO: PutChar(c); break;
+    case LdiscAction::BACKSPACE:
+        PutChar('\b');
+        PutChar(' ');
+        PutChar('\b');
+        break;
+    case LdiscAction::KILL_LINE:
+        for(size_t i= 0; i < Ldisc_.Erased(); ++i) {
+            PutChar('\b');
+            PutChar(' ');
+            PutChar('\b');
+        }
+        break;
+    case LdiscAction::NONE:
+    default:
+        break;
+    }
+}
+
+void Console::Intr(uint8_t raw)
+{
+    // Terminals send CR on Enter; normalize like xv6 consoleintr.
+    const uint8_t C= ('\r' == raw) ? static_cast<uint8_t>('\n') : raw;
+
+    const LdiscAction ACTION= Ldisc_.Input(C);
+    echoAction(ACTION, C);
+
+    // Enter completes a line: drop it for now (no shell yet) and redraw prompt.
+    if('\n' == C && LdiscAction::ECHO == ACTION) {
+        while(Ldisc_.Read().has_value()) {
+        }
+        if(!Prompt_.empty()) {
+            Print(Prompt_);
+        }
+    }
+}
+
 int Console::PutChar(uint8_t c) const
 {
     if(!Backing_) {
@@ -55,49 +123,34 @@ int Console::PutChar(uint8_t c) const
 
 std::optional<uint8_t> Console::ReadChar()
 {
-    // Drain any edited bytes first.
-    if(auto ch= Ldisc_.Read(); ch.has_value()) {
-        return ch;
-    }
-    if(!Backing_) {
-        return std::nullopt;
-    }
+    return Ldisc_.Read();
+}
 
-    // Pull raw bytes and feed the line discipline until a byte is ready.
-    for(;;) {
-        auto raw= Backing_.ReadChar();
-        if(!raw.has_value()) {
-            return std::nullopt;
-        }
+void Console::put(std::string_view text) const
+{
+    Puts(text);
+}
 
-        const LdiscAction ACTION= Ldisc_.Input(*raw);
-        switch(ACTION) {
-        case LdiscAction::ECHO:
-            PutChar(*raw);
-            break;
-        case LdiscAction::BACKSPACE:
-            PutChar('\b');
-            PutChar(' ');
-            PutChar('\b');
-            break;
-        case LdiscAction::KILL_LINE:
-            while(!Ldisc_.Empty()) {
-                // Erase the whole line on the terminal.
-                PutChar('\b');
-                PutChar(' ');
-                PutChar('\b');
-                std::ignore= Ldisc_.Read();
-            }
-            break;
-        case LdiscAction::NONE:
-        default:
-            break;
-        }
-
-        if(auto edited= Ldisc_.Read(); edited.has_value()) {
-            return edited;
-        }
+void Console::put(const char *pText) const
+{
+    if(nullptr != pText) {
+        Puts(std::string_view { pText });
     }
+}
+
+void Console::put(char ch) const
+{
+    PutChar(static_cast<uint8_t>(ch));
+}
+
+void Console::put(Hex value) const
+{
+    putHex(value.value_);
+}
+
+void Console::put(Dec value) const
+{
+    putDec(value.value_);
 }
 
 void Console::putHex(uint64_t value) const

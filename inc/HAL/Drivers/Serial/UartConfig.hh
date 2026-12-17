@@ -13,14 +13,3 @@ struct Config {
 };
 
 } // namespace drv::uart
-
-namespace drv::hw {
-
-struct Config {
-    uart::Config cfg_;
-    uintptr_t base_ {};
-    unsigned irq_ {};
-    uint32_t clockHz_ {};
-};
-
-} // namespace drv::hw

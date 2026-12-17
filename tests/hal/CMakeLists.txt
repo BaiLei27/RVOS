@@ -1,4 +1,4 @@
-# HAL integration tests: NS16550A driver, dev::Handle, dev::Manager (CRTP + Concepts).
+# HAL integration tests: NS16550A driver and board accessors (CRTP + Concepts).
 
 set(HALTestInc
     ${CMAKE_SOURCE_DIR}/inc
