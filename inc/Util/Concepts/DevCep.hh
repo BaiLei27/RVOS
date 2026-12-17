@@ -29,10 +29,10 @@ concept CharWritable= requires(D &d, uint8_t c) {
 };
 
 template <typename D>
-concept BlockDevice= requires(D &d, std::size_t off, void *pBuf, std::size_t len) {
+concept BlockDevice= requires(D &d, size_t off, void *pBuf, size_t len) {
     { d.Read(off, pBuf, len) } -> std::same_as<int>;
     { d.Write(off, pBuf, len) } -> std::same_as<int>;
-    { d.Capacity() } -> std::convertible_to<std::size_t>;
+    { d.Capacity() } -> std::convertible_to<size_t>;
 };
 
 template <typename D>

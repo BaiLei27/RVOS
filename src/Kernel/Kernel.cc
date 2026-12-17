@@ -41,7 +41,7 @@ int Kernel::init()
         return -1;
     }
 
-    dev::Console::Instance().Print("RVOS++: NS16550 (uart0) ready\n");
+    dev::Console::Instance().Printk("RVOS++: NS16550 (uart0) ready\n");
 
     Ready_= true;
     return 0;
@@ -72,8 +72,8 @@ int Kernel::Run()
 
     arch::csr::Manager::Instance().EnableInterrupts();
     auto &cons= dev::Console::Instance();
-    cons.Print('\n', G_RVOS_BANNER, '\n');
-    cons.Print("RVOS++: UART RX IRQ via ", intc.Name(), "\n");
+    cons.Printk('\n', G_RVOS_BANNER, '\n');
+    cons.Printk("RVOS++: UART RX IRQ via ", intc.Name(), "\n");
     cons.SetPrompt("rvos++> "); // first prompt; Intr reprints after each Enter
 
     for(;;) {

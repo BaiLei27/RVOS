@@ -23,6 +23,12 @@ add_library(${module} STATIC
     ${incBase}/HAL/Drivers/Intc/Clint.hh
     Drivers/Intc/Clint.cc
 
+    ${incBase}/Util/CircBuffer.hpp
+    ${incBase}/Util/ISingleton.hpp
+    ${incBase}/Util/Concepts/DevCep.hh
+
+    ${incBase}/HAL/Device/DevCRTP.hpp
+    ${incBase}/HAL/Device/DevHandle.hpp
     ${incBase}/HAL/Device/Console.hpp
     Device/Console.cc
 

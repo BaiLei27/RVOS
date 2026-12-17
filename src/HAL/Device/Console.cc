@@ -9,46 +9,36 @@ LdiscAction LineDiscipline::Input(uint8_t c)
     switch(c) {
     case '\b':
     case 0x7FU: // DEL
-        if(0U == Count_) {
+        if(!Buf_.PopBack()) {
             return LdiscAction::NONE;
         }
-        --Count_;
         Erased_= 1;
         return LdiscAction::BACKSPACE;
     case 0x15U: // Ctrl+U: kill line
-        if(0U == Count_) {
+        if(Buf_.IsEmpty()) {
             return LdiscAction::NONE;
         }
-        Erased_= Count_;
-        Count_ = 0;
-        Head_  = 0;
+        Erased_= Buf_.Size();
+        Buf_.Clear();
         return LdiscAction::KILL_LINE;
     default:
         break;
     }
 
-    if(Count_ >= S_CAP) {
+    if(!Buf_.Push(c)) {
         return LdiscAction::NONE;
     }
-    Buf_[(Head_ + Count_) % S_CAP]= c;
-    ++Count_;
     return LdiscAction::ECHO;
 }
 
 std::optional<uint8_t> LineDiscipline::Read()
 {
-    if(0U == Count_) {
-        return std::nullopt;
-    }
-    const uint8_t C= Buf_[Head_];
-    Head_          = (Head_ + 1U) % S_CAP;
-    --Count_;
-    return C;
+    return Buf_.Pop();
 }
 
-bool LineDiscipline::Empty() const
+bool LineDiscipline::IsEmpty() const
 {
-    return 0U == Count_;
+    return Buf_.IsEmpty();
 }
 
 size_t LineDiscipline::Erased() const
@@ -65,7 +55,7 @@ void Console::SetPrompt(std::string_view prompt)
 {
     Prompt_= prompt;
     if(!Prompt_.empty()) {
-        Print(Prompt_);
+        (void)Printk(Prompt_);
     }
 }
 
@@ -104,7 +94,7 @@ void Console::Intr(uint8_t raw)
         while(Ldisc_.Read().has_value()) {
         }
         if(!Prompt_.empty()) {
-            Print(Prompt_);
+            (void)Printk(Prompt_);
         }
     }
 }
@@ -126,44 +116,52 @@ std::optional<uint8_t> Console::ReadChar()
     return Ldisc_.Read();
 }
 
-void Console::put(std::string_view text) const
+int Console::put(std::string_view text) const
 {
-    Puts(text);
-}
-
-void Console::put(const char *pText) const
-{
-    if(nullptr != pText) {
-        Puts(std::string_view { pText });
+    int n= 0;
+    for(const char C: text) {
+        if(PutChar(static_cast<uint8_t>(C)) < 0) {
+            return -1;
+        }
+        ++n;
     }
+    return n;
 }
 
-void Console::put(char ch) const
+int Console::put(const char *pText) const
 {
-    PutChar(static_cast<uint8_t>(ch));
+    if(nullptr == pText) {
+        return 0;
+    }
+    return put(std::string_view { pText });
 }
 
-void Console::put(Hex value) const
+int Console::put(char ch) const
 {
-    putHex(value.value_);
+    return PutChar(static_cast<uint8_t>(ch)) < 0 ? -1 : 1;
 }
 
-void Console::put(Dec value) const
+int Console::put(Hex value) const
 {
-    putDec(value.value_);
+    return putHex(value.value_);
 }
 
-void Console::putHex(uint64_t value) const
+int Console::put(Dec value) const
+{
+    return putDec(value.value_);
+}
+
+int Console::putHex(uint64_t value) const
 {
     constexpr char G_DIGITS[]= "0123456789abcdef";
     char buf[18]             = { '0', 'x' };
     for(int i= 0; i < 16; ++i) {
         buf[2 + i]= G_DIGITS[(value >> (60 - 4 * i)) & 0xFU];
     }
-    Puts(std::string_view { buf, 18 });
+    return put(std::string_view { buf, 18 });
 }
 
-void Console::putDec(uint64_t value) const
+int Console::putDec(uint64_t value) const
 {
     char buf[20] {};
     int n= 0;
@@ -180,7 +178,7 @@ void Console::putDec(uint64_t value) const
             buf[n++]= tmp[--m];
         }
     }
-    Puts(std::string_view { buf, static_cast<std::string_view::size_type>(n) });
+    return put(std::string_view { buf, static_cast<std::string_view::size_type>(n) });
 }
 
 } // namespace dev
