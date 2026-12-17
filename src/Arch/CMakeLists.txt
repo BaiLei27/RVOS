@@ -23,7 +23,7 @@ add_library(${module} STATIC
 )
 target_include_directories(${module} PRIVATE ${incArch})
 
-# Trap output goes through dev::Manager console, so Arch depends on HAL.
+# Trap output goes through dev::Console, so Arch depends on HAL.
 target_link_libraries(${module} PUBLIC HAL)
 
 target_compile_options(${module} PRIVATE

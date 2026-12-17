@@ -1,7 +1,10 @@
 /**
  * @file DevCRTP.hpp
  * @author Swan BaiLei27 (https://github.com/BaiLei27)
- * @brief Deducing-this CRTP bases for character and serial device drivers.
+ * @brief Char CRTP helper and UART Serial base (IRQ poly only).
+ *
+ * PutChar / ReadChar / Init / config live on the concrete driver (concepts).
+ * Serial& is only for board/kernel IRQ wiring without naming the UART IP.
  *
  * @version 0.1
  * @ref
@@ -11,10 +14,9 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 #include <utility>
-
-#include "Drivers/Serial/UartConfig.hh"
 
 /// Character-device CRTP base: any driver that implements PutChar gets Puts.
 class Char {
@@ -35,33 +37,20 @@ public:
     }
 };
 
-/// Deducing-this base for UART-class drivers; Derived implements SetConfig / Config.
+/// UART-class base: IRQ surface for Serial&. Char I/O is on the concrete driver.
 class Serial: public Char {
 protected:
     Serial()= default;
 
     explicit Serial(uint16_t irq): IRQ_(irq) { }
 
-    ~Serial()= default;
-
     uint16_t IRQ_ {};
 
 public:
-    template <typename Self>
-    int SetConfig(this Self &&self, const drv::uart::Config &cfg)
-    {
-        return std::forward<Self>(self).SetConfig(cfg);
-    }
-
-    template <typename Self>
-    int Config(this Self &&self, drv::uart::Config &cfg)
-    {
-        return std::forward<Self>(self).Config(cfg);
-    }
+    virtual ~Serial()= default;
 
     [[nodiscard]] virtual uint16_t IRQ() const { return IRQ_; }
 
-    /// Board/kernel talk to Serial&, not a concrete UART IP.
     virtual void EnableRxIRQ() { }
 
     virtual void EnableTxIRQ() { }

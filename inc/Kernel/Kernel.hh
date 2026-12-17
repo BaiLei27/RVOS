@@ -12,13 +12,12 @@
 #pragma once
 #include <cstdint>
 
-#include "Device/DevManager.hh"
+#include "ISingleton.hpp"
 
 class Kernel: public ISingleton<Kernel> {
 private:
-    dev::Manager *PdevMgr_ {};
-    bool Ready_ { false };
-    uint64_t TickCount_ { 0 };
+    uint64_t TickCount_ {};
+    bool Ready_ {};
 
 public:
     using ISingleton<Kernel>::ISingleton;

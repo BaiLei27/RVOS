@@ -1,5 +1,6 @@
+#include "Util/Concepts/DevCep.hh"
+#include "Device/Console.hpp"
 #include "Drivers/Serial/ns16550A.hh"
-#include "Concepts/DevCep.hh"
 
 NS16550A::NS16550A(uintptr_t base, uint16_t irq)
     : Serial(irq),
@@ -23,7 +24,7 @@ int NS16550A::Init()
     }
 
     Regs_->ierDlm_.Write(0x00); // disable all interrupts
-    this->applyUartConfig();
+    applyUartConfig();
     configureFifo();
 
     HasInit_= true;
@@ -77,7 +78,7 @@ int NS16550A::SetConfig(const drv::uart::Config &cfg)
 
     Cfg_= cfg;
     if(HasInit_) {
-        this->applyUartConfig();
+        applyUartConfig();
         configureFifo();
     }
     return 0;
@@ -94,8 +95,8 @@ void NS16550A::applyUartConfig()
     if(Cfg_.baudRate_ == 0 || ClockHz_ == 0) {
         return;
     }
-    this->calcDivisor();
-    this->setBaudRate();
+    calcDivisor();
+    setBaudRate();
     Regs_->lcr_.Write(buildLcr());
     restoreIer();
 
@@ -210,7 +211,7 @@ void NS16550A::HandleIRQ()
         while(isRxReady()) {
             const auto CH= ReadChar();
             if(CH.has_value()) {
-                PutChar(*CH); // echo for bring-up
+                dev::Console::Instance().Intr(*CH);
             }
         }
         break;

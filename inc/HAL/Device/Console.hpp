@@ -6,10 +6,9 @@
  * Layering:
  *   Console : Char        - the device node the kernel reads/writes (top)
  *   LineDiscipline        - input editing: backspace, kill line (middle)
- *   backing Char (UART)   - real hardware driver (bottom)
+ *   backing CharDevice    - type-erased Handle (UART / virtio-console / …)
  *
- * Console is a character device, not a UART: it derives Char (not Serial) so a
- * virtio-console or memory console can back it just as well as an NS16550A.
+ * IRQ path: UART → Console::Intr (echo + edit). Output path: Print / PutChar.
  *
  * @version 0.1
  * @ref
@@ -23,6 +22,7 @@
 #include <cstddef>
 #include <type_traits>
 
+#include "ISingleton.hpp"
 #include "Device/DevCRTP.hpp"
 #include "Device/DevHandle.hpp"
 
@@ -58,32 +58,43 @@ private:
     std::array<uint8_t, S_CAP> Buf_ {};
     size_t Head_ {};
     size_t Count_ {};
+    size_t Erased_ {}; // chars removed by the last BACKSPACE / KILL_LINE
 
 public:
-    /// Edit the buffer with one raw byte; report what to echo.
     LdiscAction Input(uint8_t c);
-    /// Pop one edited byte for the reader.
     [[nodiscard]] std::optional<uint8_t> Read();
-
-    [[nodiscard]] bool Empty() const { return 0U == Count_; }
+    [[nodiscard]] bool Empty() const;
+    [[nodiscard]] size_t Erased() const;
 };
 
-/// The system console: a character device layered over a backing UART.
-class Console: public Char {
+/// The system console singleton over a bound CharDevice.
+class Console: public Char, public ISingleton<Console> {
 private:
-    dev::Handle Backing_;
+    Handle Backing_; // Type-erased char backend; board owns the driver object.
     LineDiscipline Ldisc_ {};
+    std::string_view Prompt_;
 
 public:
-    /// Bind the backing char device (the UART) this console talks to.
-    void Bind(const dev::Handle &backing) { Backing_= backing; }
+    using ISingleton<Console>::ISingleton;
 
-    [[nodiscard]] bool Bound() const { return static_cast<bool>(Backing_); }
+    /// Bind any lifecycle + char device (concrete type; usually from board TU).
+    template <typename D>
+        requires cep::DeviceLifecycle<D> && cep::CharDevice<D>
+    void Bind(D &backing)
+    {
+        Backing_= Handle { backing };
+    }
 
-    /// Output: expand LF to CRLF and forward to the backing device.
+    [[nodiscard]] bool HasBound() const;
+
+    /// Show this prompt now and again after each completed input line.
+    void SetPrompt(std::string_view prompt);
+
+    /// UART RX interrupt path: CR→LF, edit, echo.
+    void Intr(uint8_t raw);
+
     int PutChar(uint8_t c) const;
-    /// Input: pull raw bytes, run the line discipline, return edited bytes.
-    std::optional<uint8_t> ReadChar();
+    [[nodiscard]] std::optional<uint8_t> ReadChar();
 
     /// Variadic print: formats every argument in order and writes through PutChar.
     template <typename... Args>
@@ -93,20 +104,13 @@ public:
     }
 
 private:
-    void put(std::string_view text) const { Puts(text); }
+    void echoAction(LdiscAction action, uint8_t c);
 
-    void put(const char *pText) const
-    {
-        if(nullptr != pText) {
-            Puts(std::string_view { pText });
-        }
-    }
-
-    void put(char ch) const { PutChar(static_cast<uint8_t>(ch)); }
-
-    void put(Hex value) const { putHex(value.value_); }
-
-    void put(Dec value) const { putDec(value.value_); }
+    void put(std::string_view text) const;
+    void put(const char *pText) const;
+    void put(char ch) const;
+    void put(Hex value) const;
+    void put(Dec value) const;
 
     /// Plain integers print as decimal; use HEX() / DEC() to pick the base explicitly.
     template <typename T>
