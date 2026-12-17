@@ -8,7 +8,7 @@ int dev::Manager::Register(const dev::Handle &handle)
     if(Count_ >= G_MAX_DEVICES) {
         return -1;
     }
-    for(std::size_t i= 0; i < Count_; ++i) {
+    for(size_t i= 0; i < Count_; ++i) {
         if(Entries_[i].devHandle_.Name() == handle.Name()) {
             return 0;
         }
@@ -25,7 +25,7 @@ int dev::Manager::Register(IDevice *pDev)
     if(Count_ >= G_MAX_DEVICES) {
         return -1;
     }
-    for(std::size_t i= 0; i < Count_; ++i) {
+    for(size_t i= 0; i < Count_; ++i) {
         if(Entries_[i].pLegacy_ == pDev) {
             return 0;
         }
@@ -36,7 +36,7 @@ int dev::Manager::Register(IDevice *pDev)
 
 int dev::Manager::InitAll()
 {
-    for(std::size_t i= 0; i < Count_; ++i) {
+    for(size_t i= 0; i < Count_; ++i) {
         if(Entries_[i].pLegacy_ != nullptr) {
             if(Entries_[i].pLegacy_->Init() != 0) {
                 return -1;
@@ -50,7 +50,7 @@ int dev::Manager::InitAll()
 
 void dev::Manager::DeinitAll()
 {
-    for(std::size_t i= 0; i < Count_; ++i) {
+    for(size_t i= 0; i < Count_; ++i) {
         if(Entries_[i].pLegacy_) {
             Entries_[i].pLegacy_->Deinit();
         } else {
@@ -61,7 +61,7 @@ void dev::Manager::DeinitAll()
 
 dev::Handle dev::Manager::FindHandle(std::string_view name) const
 {
-    for(std::size_t i= 0; i < Count_; ++i) {
+    for(size_t i= 0; i < Count_; ++i) {
         if(Entries_[i].pLegacy_ == nullptr && Entries_[i].devHandle_.Name() == name) {
             return Entries_[i].devHandle_;
         }
@@ -71,7 +71,7 @@ dev::Handle dev::Manager::FindHandle(std::string_view name) const
 
 IDevice *dev::Manager::Find(std::string_view name) const
 {
-    for(std::size_t i= 0; i < Count_; ++i) {
+    for(size_t i= 0; i < Count_; ++i) {
         if(Entries_[i].pLegacy_ != nullptr && Entries_[i].pLegacy_->Name() == name) {
             return Entries_[i].pLegacy_;
         }
@@ -89,7 +89,7 @@ int dev::Manager::SetConsole(std::string_view name)
     return 0;
 }
 
-std::size_t dev::Manager::Count() const
+size_t dev::Manager::Count() const
 {
     return Count_;
 }

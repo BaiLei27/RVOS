@@ -18,6 +18,7 @@
 #include <optional>
 #include <string_view>
 
+#include "Util/CircBuffer.hpp"
 #include "Device/DevCRTP.hpp"
 #include "Drivers/Serial/UartConfig.hh"
 #include "MMIO/MMIO.hpp"
@@ -138,10 +139,7 @@ private:
     uintptr_t PhysAddr_ { 0x10000000UL };
     uint32_t ClockHz_ { 1843200U };
     uint32_t Divisor_ { 1 };
-    size_t TxHead_ {};
-    size_t TxTail_ {};
-    size_t TxCount_ {};
-    uint8_t TxSoft_[S_TX_SOFT_CAP] {};
+    util::CircBuffer<uint8_t, S_TX_SOFT_CAP> TxSoft_ {};
 
     bool HasInit_ {};
     bool EnabledRxIRQ_ {};
