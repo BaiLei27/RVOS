@@ -17,6 +17,7 @@
 #include <optional>
 
 #include "Device/DevCRTP.hpp"
+#include "Drivers/Serial/UartConfig.hh"
 #include "MMIO/MMIO.hpp"
 
 namespace ns16x50 {

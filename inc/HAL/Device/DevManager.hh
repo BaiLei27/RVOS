@@ -29,7 +29,7 @@ private:
     };
 
     std::array<Entry, G_MAX_DEVICES> Entries_ {};
-    dev::Console Console_ {};
+    dev::Console Console_;
     size_t Count_ {};
 
 public:

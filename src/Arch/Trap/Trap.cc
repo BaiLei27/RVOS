@@ -3,7 +3,7 @@
 #include <string_view>
 
 #include "CSR/CSRManager.hh"
-#include "Device/DevManager.hh"
+#include "Device/Console.hpp"
 #include "Drivers/Intc/Plic.hh"
 #include "Platform/Board.hh"
 #include "Trap/Trap.hh"
@@ -22,10 +22,10 @@ namespace {
     void (*g_tickHandler)() noexcept= nullptr;
     void (*g_irqHandlers[G_MAX_IRQ + 1U])() noexcept {};
 
-    /// Console registered with dev::Manager; never bound to a concrete UART.
+    /// System console; board BindConsole() must run before traps print.
     const dev::Console &Console()
     {
-        return dev::Manager::Instance().Console();
+        return dev::Console::Instance();
     }
 
 } // namespace
@@ -106,7 +106,7 @@ void SupervisorTrap::ArmUserScratch(HartScratch &scratch)
 
 [[noreturn]] void SupervisorTrap::panic(const char *pMsg)
 {
-    Console().Print("RVOS: PANIC hart[",
+    Console().Print("RVOS++: PANIC hart[",
                     DEC(HartId_),
                     "]: ",
                     pMsg,
@@ -244,7 +244,7 @@ extern "C" void s_trap_from_user(arch::trap::HartScratch *pScratch)
 {
     // Placeholder until U-mode processes exist: switch already done in asm.
     (void)pScratch;
-    dev::Manager::Instance().Console().Print("RVOS: PANIC: U-mode trap not implemented\n");
+    dev::Console::Instance().Print("RVOS++: PANIC: U-mode trap not implemented\n");
 
     for(;;) {
         __asm__ volatile("wfi");

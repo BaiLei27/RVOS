@@ -1,5 +1,6 @@
-#include "Drivers/Serial/ns16550A.hh"
 #include "Concepts/DevCep.hh"
+#include "Device/Console.hpp"
+#include "Drivers/Serial/ns16550A.hh"
 
 NS16550A::NS16550A(uintptr_t base, uint16_t irq)
     : Serial(irq),
@@ -210,7 +211,7 @@ void NS16550A::HandleIRQ()
         while(isRxReady()) {
             const auto CH= ReadChar();
             if(CH.has_value()) {
-                PutChar(*CH); // echo for bring-up
+                dev::Console::Instance().Intr(*CH);
             }
         }
         break;

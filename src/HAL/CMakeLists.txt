@@ -27,7 +27,6 @@ add_library(${module} STATIC
     ${incBase}/HAL/Device/Console.hpp
     Device/Console.cc
 
-    Device/DevManager.cc
     Drivers/Serial/ns16550A.cc
 
     ${incBase}/Platform/DevTrees.hh

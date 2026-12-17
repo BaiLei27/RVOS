@@ -1,22 +1,22 @@
+#include "Device/Console.hpp"
 #include "Drivers/Intc/Aplic.hh"
 #include "Drivers/Intc/Clint.hh"
 #include "Drivers/Intc/Plic.hh"
 #include "Drivers/Serial/ns16550A.hh"
-#include "Device/DevManager.hh"
 #include "Platform/Board.hh"
 #include "Platform/qemu/Virt.hh"
 
 namespace dts::board {
 namespace {
 
-/// Concrete IP stays in this TU; Board.hh only exposes Serial&.
-NS16550A &uart0Impl()
-{
-    static NS16550A s_uart { qemu::virt::G_NODES.BASE(qemu::virt::NodeId::UART0),
-                             qemu::virt::G_NODES.IRQ(qemu::virt::NodeId::UART0),
-                             qemu::virt::G_NODES.CLOCK(qemu::virt::NodeId::UART0) };
-    return s_uart;
-}
+    /// Concrete IP stays in this TU; Board.hh only exposes Serial&.
+    NS16550A &uart0Impl()
+    {
+        static NS16550A s_uart { qemu::virt::G_NODES.BASE(qemu::virt::NodeId::UART0),
+                                 qemu::virt::G_NODES.IRQ(qemu::virt::NodeId::UART0),
+                                 qemu::virt::G_NODES.CLOCK(qemu::virt::NodeId::UART0) };
+        return s_uart;
+    }
 
 } // namespace
 
@@ -59,9 +59,11 @@ void BindIntc()
     (void)Plic0().Init();
 }
 
-int RegisterDevices(dev::Manager &mgr)
+int BindConsole()
 {
-    return mgr.Register(dev::Handle { uart0Impl() });
+    NS16550A &uart= uart0Impl();
+    dev::Console::Instance().Bind(uart); // bind first: panics during Init still print
+    return uart.Init();
 }
 
 } // namespace dts::board
