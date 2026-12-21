@@ -152,11 +152,11 @@ CXX="%{__cxx} %{optflags} -fno-stack-protector" \
     --disable-libstdcxx-pch \
     --disable-fixincludes \
 %if %{bootstrap}
-    --with-newlib \
+    --with-picolibc \
     --enable-shared \
     --enable-languages=c,lto \
 %else
-    --with-newlib \
+    --with-picolibc \
     --disable-shared  \
     --enable-languages=c,c++,lto \
 %endif
@@ -193,6 +193,12 @@ if [ -d %{buildroot}%{_prefix}/lib/gcc/riscv64-%{sysarch}/%{maj_ver} ]; then
          -exec riscv64-%{sysarch}-strip --strip-debug {} + 2>/dev/null || true
 fi
 
+if [ -d %{buildroot}%{_prefix}/riscv64-%{sysarch}/lib ]; then
+    find %{buildroot}%{_prefix}/riscv64-%{sysarch}/lib \
+         \( -name 'libstdc++*' -o -name 'libsupc++*' \) \
+         -exec riscv64-%{sysarch}-strip --strip-debug {} + 2>/dev/null || true
+fi
+
 
 %files -n riscv64-%{sysarch}-gcc
 %license COPYING*
@@ -213,6 +219,10 @@ fi
 %files -n riscv64-%{sysarch}-gcc-c++
 %{_bindir}/riscv64-%{sysarch}-?++
 %{_prefix}/riscv64-%{sysarch}/include/c++
+%{_prefix}/riscv64-%{sysarch}/lib/libstdc++*
+%{_prefix}/riscv64-%{sysarch}/lib/libsupc++*
+%{_prefix}/riscv64-%{sysarch}/lib/*/*/libstdc++*
+%{_prefix}/riscv64-%{sysarch}/lib/*/*/libsupc++*
 %{_libexecdir}/gcc/riscv64-%{sysarch}/%{maj_ver}/cc1plus
 %{_mandir}/man1/riscv64-%{sysarch}-g++.1.gz
 %endif
