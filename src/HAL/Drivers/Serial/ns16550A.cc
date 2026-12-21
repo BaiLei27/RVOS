@@ -1,5 +1,6 @@
+#include "Util/Concepts/DevCep.hh"
+#include "Device/Console.hpp"
 #include "Drivers/Serial/ns16550A.hh"
-#include "Concepts/DevCep.hh"
 
 NS16550A::NS16550A(uintptr_t base, uint16_t irq)
     : Serial(irq),
@@ -23,7 +24,7 @@ int NS16550A::Init()
     }
 
     Regs_->ierDlm_.Write(0x00); // disable all interrupts
-    this->applyUartConfig();
+    applyUartConfig();
     configureFifo();
 
     HasInit_= true;
@@ -34,7 +35,7 @@ void NS16550A::Deinit()
 {
     EnabledRxIRQ_= false;
     EnabledTxIRQ_= false;
-    TxHead_= TxTail_= TxCount_= 0;
+    TxSoft_.Clear();
     Regs_->ierDlm_.Write(0x00U);
     HasInit_= false;
 }
@@ -77,7 +78,7 @@ int NS16550A::SetConfig(const drv::uart::Config &cfg)
 
     Cfg_= cfg;
     if(HasInit_) {
-        this->applyUartConfig();
+        applyUartConfig();
         configureFifo();
     }
     return 0;
@@ -94,8 +95,8 @@ void NS16550A::applyUartConfig()
     if(Cfg_.baudRate_ == 0 || ClockHz_ == 0) {
         return;
     }
-    this->calcDivisor();
-    this->setBaudRate();
+    calcDivisor();
+    setBaudRate();
     Regs_->lcr_.Write(buildLcr());
     restoreIer();
 
@@ -158,25 +159,18 @@ void NS16550A::DisableIRQ()
 
 bool NS16550A::pushTxSoft(uint8_t c)
 {
-    if(TxCount_ >= S_TX_SOFT_CAP) {
-        return false;
-    }
-    TxSoft_[TxTail_]= c;
-    TxTail_         = (TxTail_ + 1U) % S_TX_SOFT_CAP;
-    ++TxCount_;
-    return true;
+    return TxSoft_.Push(c);
 }
 
 void NS16550A::kickTx()
 {
-    if(0U == TxCount_ || !isTxEmpty()) {
+    if(TxSoft_.IsEmpty() || !isTxEmpty()) {
         return;
     }
     // THRE means TX FIFO is empty — refill up to hardware depth.
-    for(size_t n= 0; n < S_TX_FIFO_DEPTH && TxCount_ > 0; ++n) {
-        Regs_->rthrDll_.Write(TxSoft_[TxHead_]);
-        TxHead_= (TxHead_ + 1U) % S_TX_SOFT_CAP;
-        --TxCount_;
+    for(size_t n= 0; n < S_TX_FIFO_DEPTH && !TxSoft_.IsEmpty(); ++n) {
+        const auto BYTE= TxSoft_.Pop();
+        Regs_->rthrDll_.Write(*BYTE);
     }
 }
 
@@ -186,7 +180,7 @@ void NS16550A::handleThre()
         // Spurious THRE while TX IRQ disabled: IIR read already acknowledged it.
         return;
     }
-    if(0U == TxCount_) {
+    if(TxSoft_.IsEmpty()) {
         // Nothing left to send — clear TXEN to stop THRE storms.
         EnabledTxIRQ_= false;
         restoreIer();
@@ -210,7 +204,7 @@ void NS16550A::HandleIRQ()
         while(isRxReady()) {
             const auto CH= ReadChar();
             if(CH.has_value()) {
-                PutChar(*CH); // echo for bring-up
+                dev::Console::Instance().Intr(*CH);
             }
         }
         break;

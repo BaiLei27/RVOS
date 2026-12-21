@@ -1,16 +1,31 @@
 #include "CSR/CSRManager.hh"
-#include "Trap/Trap.hh"
-#include "Platform/Board.hh"
+#include "Device/Console.hpp"
+#include "Drivers/Intc/Plic.hh"
 #include "Kernel/Kernel.hh"
+#include "Platform/Board.hh"
+#include "Trap/Trap.hh"
+
+namespace {
+
+// OpenSBI-style boot banner: "RVOS" + two plus signs (same glyph height).
+constexpr std::string_view G_RVOS_BANNER= R"(
+ _____ __      ______   _____      _     _
+ |  __ \ \    / / __ \ / ____|    | |   | |
+ | |__) \ \  / / |  | | (___   ___| |___| |___
+ |  _  / \ \/ /| |  | |\___ \ |___   ___   ___|
+ | | \ \  \  / | |__| |____) |    | |   | |
+ |_|  \_\  \/   \____/|_____/     |_|   |_|
+)";
+
+} // namespace
 
 int Kernel::boardInit()
 {
-    PdevMgr_= &dev::Manager::Instance();
+    dts::board::BindIntc();
 
-    if(dts::board::RegisterDevices(*PdevMgr_) != 0) {
-        return -1;
-    }
-    if(PdevMgr_->InitAll() != 0) {
+    // Route kernel/trap output through the console, not a concrete driver.
+    // BindConsole binds before Init so a fault during init still prints via panic.
+    if(dts::board::BindConsole() != 0) {
         return -1;
     }
     return 0;
@@ -26,16 +41,7 @@ int Kernel::init()
         return -1;
     }
 
-    dev::Handle uart= dev::Manager::Instance().FindHandle("uart0");
-    if(!uart) {
-        return -1;
-    }
-
-    for(char c: std::string_view { "RVOS: NS16550 (uart0) ready\n" }) {
-        if(uart.PutChar(static_cast<uint8_t>(c)) != 0) {
-            return -1;
-        }
-    }
+    dev::Console::Instance().Printk("RVOS++: NS16550 (uart0) ready\n");
 
     Ready_= true;
     return 0;
@@ -47,23 +53,40 @@ int Kernel::Run()
         return -1;
     }
 
-    // Install the S-mode trap vector, register the timer tick hook, then
-    // drop from M-mode into S-mode. StartSupervisorMode does not return.
-    arch::trap::SupervisorTrap::SetTickHandler(Kernel::OnTimerTick);
+    arch::trap::SupervisorTrap::SetTickHandler(Kernel::onTimerTick);
+    arch::trap::SupervisorTrap::SetIRQHandler(dts::board::Uart0().IRQ(),
+                                              Kernel::onUartIRQ);
     arch::trap::SupervisorTrap::Init();
-    arch::csr::Manager::Instance().StartSupervisorMode(Kernel::SupervisorMain);
+
+    // Privilege path is compile-time (RVOS_BOOT_OPENSBI), not a runtime flag.
+    arch::csr::Manager::Instance().StartSupervisorMode(Kernel::supervisorMain);
 }
 
-void Kernel::SupervisorMain() noexcept
+[[noreturn]] void Kernel::supervisorMain()
 {
-    // Running in S-mode: enable delegated interrupts, then idle.
+    auto hart = arch::csr::Manager::CPUid();
+    auto &intc= dts::board::ActiveIntc();
+    intc.InitHart(hart);
+    intc.Enable(hart, dts::board::Uart0().IRQ());
+    dts::board::Uart0().EnableRxIRQ();
+
     arch::csr::Manager::Instance().EnableInterrupts();
+    auto &cons= dev::Console::Instance();
+    cons.Printk('\n', G_RVOS_BANNER, '\n');
+    cons.Printk("RVOS++: UART RX IRQ via ", intc.Name(), "\n");
+    cons.SetPrompt("rvos++> "); // first prompt; Intr reprints after each Enter
+
     for(;;) {
         __asm__ volatile("wfi" ::: "memory");
     }
 }
 
-void Kernel::OnTimerTick() noexcept
+void Kernel::onTimerTick() noexcept
 {
     ++Kernel::Instance().TickCount_;
+}
+
+void Kernel::onUartIRQ() noexcept
+{
+    dts::board::Uart0().HandleIRQ();
 }

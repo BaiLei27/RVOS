@@ -1,13 +1,23 @@
+/**
+ * @file Kernel.hh
+ * @author Swan BaiLei27 (https://github.com/BaiLei27)
+ * @brief Kernel bring-up singleton: board init, trap wiring and the S-mode main loop.
+ *
+ * @version 0.1
+ * @ref
+ * @date 26-12-15-17:39 zte
+ *
+ * @copyright Copyright (c) 2026 Swan BaiLei27 <SwanBaiLei2Seven@foxmail.com>
+ */
 #pragma once
 #include <cstdint>
 
-#include "Device/DevManager.hh"
+#include "Util/ISingleton.hpp"
 
 class Kernel: public ISingleton<Kernel> {
 private:
-    dev::Manager *PdevMgr_ {};
-    bool Ready_ { false };
-    uint64_t TickCount_ { 0 };
+    uint64_t TickCount_ {};
+    bool Ready_ {};
 
 public:
     using ISingleton<Kernel>::ISingleton;
@@ -18,6 +28,7 @@ public:
 private:
     int boardInit();
     int init();
-    static void SupervisorMain() noexcept;
-    static void OnTimerTick() noexcept;
+    [[noreturn]] static void supervisorMain();
+    static void onTimerTick() noexcept; // callback type is void(*)() noexcept
+    static void onUartIRQ() noexcept;   // callback type is void(*)() noexcept
 };

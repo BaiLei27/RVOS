@@ -6,9 +6,9 @@
  * Compile-time board selection (-DRVOS_BOARD=...) supplies:
  *   - the device-node table (DT facts only)
  *   - lazy driver instances behind abstract Serial / INTC types
- *   - registry registration and INTC bind
+ *   - INTC bind and system-console bind
  *
- * Not a console: kernel/trap I/O goes through dev::Console after SetConsole().
+ * Not a console: kernel/trap I/O goes through dev::Console after BindConsole().
  * Upper layers must not depend on a concrete UART IP (e.g. NS16550A).
  *
  * @version 0.1
@@ -25,11 +25,6 @@ class Serial; // UART-class driver base (board picks the concrete IP).
 class Plic;   // External IRQ chips.
 class Aplic;
 class Clint;
-
-namespace dev {
-class Manager; // Device registry; fwd-declared to keep this header light.
-class Handle;  // Type-erased device port (see Device/DevHandle.hpp).
-} // namespace dev
 
 namespace dts::board {
 
@@ -48,10 +43,7 @@ Plic &ActiveIntc();
 /// Init the board external IRQ chip(s).
 void BindIntc();
 
-/// Register every board device with the registry; returns 0 on success.
-int RegisterDevices(dev::Manager &mgr);
-
-/// Type-erased handle to the board console UART; no name lookup involved.
-[[nodiscard]] dev::Handle UartHandle();
+/// Bind and init the board console UART; returns the driver Init() status.
+int BindConsole();
 
 } // namespace dts::board
