@@ -12,6 +12,10 @@ set(incArch
 set(bootPath ${CMAKE_CURRENT_LIST_DIR}/Boot CACHE PATH "boot entry directory")
 set(linkerPath ${CMAKE_CURRENT_LIST_DIR}/Linker CACHE PATH "Linker script directory")
 
+# Like Linux CONFIG_RISCV_M_MODE / Zephyr CONFIG_RISCV_S_MODE_EXTERNAL_SBI:
+# privilege boot path is selected at configure time, not via a runtime flag.
+option(RVOS_BOOT_OPENSBI "Boot via OpenSBI (-bios default, S-mode entry)" OFF)
+
 add_library(${module} STATIC
     ${incBase}/Arch/CSR/CSRManager.hh
     CSR/CSRManager.cc
@@ -30,4 +34,9 @@ target_compile_options(${module} PRIVATE
     ${_64bitCommonOpts}
     ${specsFile}
 )
+
+if(RVOS_BOOT_OPENSBI)
+    target_compile_definitions(${module} PUBLIC RVOS_BOOT_OPENSBI=1)
+endif()
+
 SetupCodeChecks(${module})
