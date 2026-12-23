@@ -36,7 +36,7 @@ endfunction()
 
 # AddRISCVTst(<target>
 #   SOURCES <files...>
-#   [MARCH rv64gc] [ABI lp64d] [CMODEL medany]
+#   [MARCH rv64gc] [ABI lp64] [CMODEL medany]
 #   [LINK_LIBS <libs...>]
 #   [INCLUDE_DIRS <dirs...>]
 #   [SEMHOST ON|OFF]         # default ON for picolibc-style tests
@@ -59,7 +59,7 @@ function(AddRISCVTst target)
         if(ARG_MARCH MATCHES "rv32")
             set(ARG_ABI ilp32f)
         else()
-            set(ARG_ABI lp64d)
+            set(ARG_ABI lp64)
         endif()
     endif()
 
