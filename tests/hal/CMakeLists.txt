@@ -12,7 +12,7 @@ if(RVTEST_SUPPORT_RV64)
     AddRISCVTst(uart0
         SOURCES drv/uart0.cc
         MARCH rv64gc
-        ABI lp64d
+        ABI lp64
         CMODEL medany
         INCLUDE_DIRS ${HALTestInc}
         LINK_LIBS HAL

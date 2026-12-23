@@ -55,4 +55,4 @@ RunInQEMU(${CMAKE_PROJECT_NAME} ${bios})
 # GenerateASMFile(${CMAKE_PROJECT_NAME} "-dCS")
 GenerateASMFile(${CMAKE_PROJECT_NAME} "-dC")
 
-add_dependencies(RVOS merge_compile_commands)
+add_dependencies(${CMAKE_PROJECT_NAME} merge_compile_commands)
