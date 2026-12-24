@@ -39,15 +39,15 @@ struct Task {
     uint32_t sliceLeft_ {};        // remaining ticks in the current time slice
     TaskState state_;              // lifecycle state
     uint8_t priority_ {};          // lower value == higher priority
-    bool preemptible_ {};          // false == cooperative (no tick preemption)
+    bool isPreemptible_ {};        // false == cooperative (no tick preemption)
 };
 
 /// Fixed TCB + stack pool. S_MAX_TASKS caps the thread count; each slot owns an S_STACK_BYTES stack.
 class TaskPool {
 public:
-    static constexpr uint32_t S_MAX_TASKS   = 16U;
-    static constexpr uint32_t S_STACK_BYTES = 4U * 1024U;
-    static constexpr uint32_t S_STACK_CANARY= 0xC0DEC0DEU;
+    static constexpr uint32_t S_MAX_TASKS   = 16;
+    static constexpr uint32_t S_STACK_BYTES = 4 * 1024;
+    static constexpr uint32_t S_STACK_CANARY= 0xC0DEC0DE;
 
 private:
     std::array<Task, S_MAX_TASKS> Tasks_ {};

@@ -1,6 +1,8 @@
 #include "Drivers/Intc/Clint.hh"
 #include "MMIO/MMIO.hpp"
 
+namespace drv {
+
 Clint::Clint(const dts::Node &node)
     : Base_(node.base_)
 {
@@ -11,7 +13,7 @@ int Clint::Init()
     if(HasInit_) {
         return 0;
     }
-    if(0U == Base_) {
+    if(0 == Base_) {
         return -1;
     }
     HasInit_= true;
@@ -53,7 +55,9 @@ void Clint::WriteMtimecmp(uint32_t hart, uint64_t value)
     mmio::Write(mtimecmpAddr(hart), value);
 }
 
-void Clint::SetMsip(uint32_t hart, bool pending)
+void Clint::SetMsip(uint32_t hart, bool isPending)
 {
-    mmio::Write(msipAddr(hart), pending ? 1U : 0U);
+    mmio::Write(msipAddr(hart), isPending ? 1U : 0U);
 }
+
+} // namespace drv

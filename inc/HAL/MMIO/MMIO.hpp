@@ -20,6 +20,8 @@
 #include <cstdint>
 #include <type_traits>
 
+namespace mmio {
+
 template <typename T>
 class PMMIO {
 private:
@@ -28,15 +30,15 @@ private:
 public:
     explicit PMMIO(uintptr_t addr): Addr_(reinterpret_cast<volatile T *>(addr)) { }
 
+    explicit operator T() const { return Read(); }
+
+public:
     PMMIO &operator= (T val)
     {
         Write(val);
         return *this;
     }
 
-    explicit operator T() const { return Read(); }
-
-public:
     T Read() const { return *Addr_; }
 
     void Write(T val) { *Addr_= val; }
@@ -66,15 +68,15 @@ public:
     MMIO(const MMIO &)            = delete;
     MMIO &operator= (const MMIO &)= delete;
 
+    explicit operator T() const { return Read(); }
+
+public:
     MMIO &operator= (T val)
     {
         Write(val);
         return *this;
     }
 
-    explicit operator T() const { return Read(); }
-
-public:
     [[nodiscard]] T Read() const { return Val_; }
 
     void Write(T val) { Val_= val; }
@@ -92,8 +94,6 @@ public:
     template <typename Self>
     auto *Addr(this Self &&s) { return &s.Val_; }
 };
-
-namespace mmio {
 
 template <typename T>
     requires std::is_unsigned_v<T>

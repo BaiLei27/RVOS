@@ -18,12 +18,10 @@
 #include <string_view>
 #include <utility>
 
+namespace dev {
+
 /// Character-device CRTP base: any driver that implements PutChar gets Puts.
 class Char {
-protected:
-    Char() = default;
-    ~Char()= default;
-
 public:
     template <typename Self>
     int Puts(this Self &&self, std::string_view text)
@@ -35,20 +33,21 @@ public:
         }
         return 0;
     }
+
+protected:
+    Char() = default;
+    ~Char()= default;
 };
 
 /// UART-class base: IRQ surface for Serial&. Char I/O is on the concrete driver.
 class Serial: public Char {
 protected:
-    Serial()= default;
-
-    explicit Serial(uint16_t irq): IRQ_(irq) { }
-
     uint16_t IRQ_ {};
 
 public:
     virtual ~Serial()= default;
 
+public:
     [[nodiscard]] virtual uint16_t IRQ() const { return IRQ_; }
 
     virtual void EnableRxIRQ() { }
@@ -58,4 +57,11 @@ public:
     virtual void DisableIRQ() { }
 
     virtual void HandleIRQ() { }
+
+protected:
+    Serial()= default;
+
+    explicit Serial(uint16_t irq): IRQ_(irq) { }
 };
+
+} // namespace dev

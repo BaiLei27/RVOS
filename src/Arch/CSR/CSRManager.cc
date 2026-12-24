@@ -10,7 +10,7 @@ extern "C" {
 }
 #endif
 
-namespace arch::csr {
+namespace csr {
 
 uint64_t Manager::ReadSStatus()
 {
@@ -166,7 +166,7 @@ uint64_t Manager::SaveAndDisableInterrupts()
 
 void Manager::RestoreInterrupts(uint64_t savedSstatus)
 {
-    if(0U != (savedSstatus & static_cast<uint64_t>(SStatus::SIE))) { // restore only SIE; other sstatus bits stay
+    if(0 != (savedSstatus & static_cast<uint64_t>(SStatus::SIE))) { // restore only SIE; other sstatus bits stay
         SetBits<SReg::SSTATUS>(static_cast<uint64_t>(SStatus::SIE));
     }
 }
@@ -181,4 +181,4 @@ void Manager::DisableTimerInterrupt()
     ClearBits<SReg::SIE>(static_cast<uint64_t>(SIe::STIE));
 }
 
-} // namespace arch::csr
+} // namespace csr

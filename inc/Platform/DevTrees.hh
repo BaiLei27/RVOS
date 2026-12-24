@@ -41,11 +41,11 @@ struct Node {
  */
 template <typename Id, size_t N>
 class NodeTable {
-private:
-    std::array<Node, N> Nodes_;
-
 public:
     static constexpr size_t COUNT= N;
+
+private:
+    std::array<Node, N> Nodes_;
 
 public:
     constexpr explicit NodeTable(std::array<Node, N> nodes): Nodes_(nodes) { }

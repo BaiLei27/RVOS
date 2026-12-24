@@ -34,7 +34,7 @@ int Kernel::boardInit()
 
 int Kernel::init()
 {
-    if(Ready_) {
+    if(IsReady_) {
         return 0;
     }
 
@@ -44,7 +44,7 @@ int Kernel::init()
 
     dev::Console::Instance().Printk("RVOS++: NS16550 (uart0) ready\n");
 
-    Ready_= true;
+    IsReady_= true;
     return 0;
 }
 
@@ -54,25 +54,24 @@ int Kernel::Run()
         return -1;
     }
 
-    arch::trap::SupervisorTrap::SetTickHandler(Kernel::onTimerTick);
-    arch::trap::SupervisorTrap::SetIRQHandler(dts::board::Uart0().IRQ(),
-                                              Kernel::onUartIRQ);
-    arch::trap::SupervisorTrap::SetReschedHook(Scheduler::ReschedHook); // trap exit hands control to the scheduler
-    arch::trap::SupervisorTrap::Init();
+    trap::SupervisorTrap::SetTickHandler(Kernel::onTimerTick);
+    trap::SupervisorTrap::SetIRQHandler(dts::board::Uart0().IRQ(), Kernel::onUartIRQ);
+    trap::SupervisorTrap::SetReschedHook(Scheduler::ReschedHook); // trap exit hands control to the scheduler
+    trap::SupervisorTrap::Init();
 
     // Privilege path is compile-time (RVOS_BOOT_OPENSBI), not a runtime flag.
-    arch::csr::Manager::Instance().StartSupervisorMode(Kernel::supervisorMain);
+    csr::Manager::Instance().StartSupervisorMode(Kernel::supervisorMain);
 }
 
 [[noreturn]] void Kernel::supervisorMain()
 {
-    auto hart = arch::csr::Manager::CPUid();
+    auto hart = csr::Manager::CPUid();
     auto &intc= dts::board::ActiveIntc();
     intc.InitHart(hart);
     intc.Enable(hart, dts::board::Uart0().IRQ());
     dts::board::Uart0().EnableRxIRQ();
 
-    arch::csr::Manager::Instance().EnableInterrupts();
+    csr::Manager::Instance().EnableInterrupts();
     auto &cons= dev::Console::Instance();
     cons.Printk('\n', G_RVOS_BANNER, '\n');
     cons.Printk("RVOS++: UART RX IRQ via ", intc.Name(), "\n"); // NOLINT

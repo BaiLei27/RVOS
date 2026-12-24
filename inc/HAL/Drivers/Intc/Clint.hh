@@ -16,13 +16,15 @@
 
 #include "Platform/DevTrees.hh"
 
+namespace drv {
+
 class Clint {
 private:
-    static constexpr uint32_t S_MSIP_BASE      = 0x0000U;
-    static constexpr uint32_t S_MTIMECMP_BASE  = 0x4000U;
-    static constexpr uint32_t S_MTIME_OFF      = 0xBFF8U;
-    static constexpr uint32_t S_MSIP_STRIDE    = 4U;
-    static constexpr uint32_t S_MTIMECMP_STRIDE= 8U;
+    static constexpr uint32_t S_MSIP_BASE      = 0x0000;
+    static constexpr uint32_t S_MTIMECMP_BASE  = 0x4000;
+    static constexpr uint32_t S_MTIME_OFF      = 0xBFF8;
+    static constexpr uint32_t S_MSIP_STRIDE    = 4;
+    static constexpr uint32_t S_MTIMECMP_STRIDE= 8;
 
     uintptr_t Base_ {};
     bool HasInit_ {};
@@ -37,10 +39,12 @@ public:
 
     [[nodiscard]] uint64_t ReadMtime() const;
     void WriteMtimecmp(uint32_t hart, uint64_t value);
-    void SetMsip(uint32_t hart, bool pending);
+    void SetMsip(uint32_t hart, bool isPending);
 
 private:
     [[nodiscard]] uintptr_t msipAddr(uint32_t hart) const;
     [[nodiscard]] uintptr_t mtimecmpAddr(uint32_t hart) const;
     [[nodiscard]] uintptr_t mtimeAddr() const;
 };
+
+} // namespace drv

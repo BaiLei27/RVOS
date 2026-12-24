@@ -63,13 +63,13 @@ enum class NodeId : uint8_t {
 
 /// QEMU virt map; APLIC_S is only present when started with `-machine virt,aia=aplic`.
 inline constexpr NodeTable<NodeId, 5> G_NODES({
-    Node { .name_= "uart0",   .compatible_= "ns16550a",          .base_= 0x10000000UL, .size_= 0x100U,    .clockHz_= 1843200U, .irq_= 10U },
-    Node { .name_= "virtio",  .compatible_= "virtio,mmio",       .base_= 0x10001000UL, .size_= 0x1000U,   .clockHz_= 0U,       .irq_= 1U  },
-    Node { .name_= "clint",   .compatible_= "sifive,clint0",     .base_= 0x02000000UL, .size_= 0x10000U,  .clockHz_= 0U,       .irq_= 0U  },
-    Node { .name_= "plic",    .compatible_= "sifive,plic-1.0.0", .base_= 0x0c000000UL, .size_= 0x400000U, .clockHz_= 0U,       .irq_= 0U  },
-    Node { .name_= "aplic_s", .compatible_= "riscv,aplic",       .base_= 0x0d000000UL, .size_= 0x8000U,   .clockHz_= 0U,       .irq_= 0U  },
+    Node { .name_= "uart0",   .compatible_= "ns16550a",          .base_= 0x10000000, .size_= 0x100,    .clockHz_= 1843200, .irq_= 10 },
+    Node { .name_= "virtio",  .compatible_= "virtio,mmio",       .base_= 0x10001000, .size_= 0x1000,   .clockHz_= 0,       .irq_= 1  },
+    Node { .name_= "clint",   .compatible_= "sifive,clint0",     .base_= 0x02000000, .size_= 0x10000,  .clockHz_= 0,       .irq_= 0  },
+    Node { .name_= "plic",    .compatible_= "sifive,plic-1.0.0", .base_= 0x0c000000, .size_= 0x400000, .clockHz_= 0,       .irq_= 0  },
+    Node { .name_= "aplic_s", .compatible_= "riscv,aplic",       .base_= 0x0d000000, .size_= 0x8000,   .clockHz_= 0,       .irq_= 0  },
 });
 
-static_assert(std::to_underlying(NodeId::APLIC_S) + 1U == G_NODES.COUNT, "NodeId must cover every node"); // NOLINT
+static_assert(std::to_underlying(NodeId::APLIC_S) + 1 == G_NODES.COUNT, "NodeId must cover every node"); // NOLINT
 
 } // namespace dts::qemu::virt

@@ -56,12 +56,12 @@ enum class NodeId : uint8_t {
 
 /// sifive_u map; timebase-frequency = 1 MHz (cpu@N in sfu.dts).
 inline constexpr NodeTable<NodeId, 4> G_NODES({
-    Node { .name_= "uart0", .compatible_= "sifive,uart0",      .base_= 0x10010000UL, .size_= 0x1000U,    .clockHz_= 1000000U, .irq_= 4U },
-    Node { .name_= "uart1", .compatible_= "sifive,uart0",      .base_= 0x10011000UL, .size_= 0x1000U,    .clockHz_= 1000000U, .irq_= 5U },
-    Node { .name_= "clint", .compatible_= "sifive,clint0",     .base_= 0x02000000UL, .size_= 0x10000U,   .clockHz_= 0U,       .irq_= 0U },
-    Node { .name_= "plic",  .compatible_= "sifive,plic-1.0.0", .base_= 0x0c000000UL, .size_= 0x4000000U, .clockHz_= 0U,       .irq_= 0U },
+    Node { .name_= "uart0", .compatible_= "sifive,uart0",      .base_= 0x10010000, .size_= 0x1000,    .clockHz_= 1000000, .irq_= 4 },
+    Node { .name_= "uart1", .compatible_= "sifive,uart0",      .base_= 0x10011000, .size_= 0x1000,    .clockHz_= 1000000, .irq_= 5 },
+    Node { .name_= "clint", .compatible_= "sifive,clint0",     .base_= 0x02000000, .size_= 0x10000,   .clockHz_= 0,       .irq_= 0 },
+    Node { .name_= "plic",  .compatible_= "sifive,plic-1.0.0", .base_= 0x0c000000, .size_= 0x4000000, .clockHz_= 0,       .irq_= 0 },
 });
 
-static_assert(std::to_underlying(NodeId::PLIC) + 1U == G_NODES.COUNT, "NodeId must cover every node"); // NOLINT
+static_assert(std::to_underlying(NodeId::PLIC) + 1 == G_NODES.COUNT, "NodeId must cover every node"); // NOLINT
 
 } // namespace dts::sifive::u

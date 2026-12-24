@@ -2,8 +2,10 @@
 #include "Device/Console.hpp"
 #include "Drivers/Serial/ns16550A.hh"
 
+namespace drv {
+
 NS16550A::NS16550A(uintptr_t base, uint16_t irq)
-    : Serial(irq),
+    : dev::Serial(irq),
       Regs_(std::launder(reinterpret_cast<ns16x50::Regs *>(base))),
       PhysAddr_(base)
 {
@@ -33,10 +35,10 @@ int NS16550A::Init()
 
 void NS16550A::Deinit()
 {
-    EnabledRxIRQ_= false;
-    EnabledTxIRQ_= false;
+    EnRxIRQ_= false;
+    EnTxIRQ_= false;
     TxSoft_.Clear();
-    Regs_->ierDlm_.Write(0x00U);
+    Regs_->ierDlm_.Write(0x00);
     HasInit_= false;
 }
 
@@ -55,7 +57,7 @@ std::optional<uint8_t> NS16550A::ReadChar()
 
 int NS16550A::PutChar(uint8_t c)
 {
-    if(EnabledTxIRQ_) {
+    if(EnTxIRQ_) {
         if(!pushTxSoft(c)) {
             return -1;
         }
@@ -111,8 +113,8 @@ void NS16550A::applyUartConfig()
 void NS16550A::configureFifo()
 {
     using ns16x50::FCR;
-    if(!FifoEnabled_) {
-        Regs_->iirFcr_.Write(0x00U);
+    if(!EnFifo_) {
+        Regs_->iirFcr_.Write(0x00);
         return;
     }
     // Enable both FIFOs, clear them, RX trigger at 8 bytes.
@@ -122,10 +124,10 @@ void NS16550A::configureFifo()
 void NS16550A::restoreIer()
 {
     uint8_t ier= 0;
-    if(EnabledRxIRQ_) {
+    if(EnRxIRQ_) {
         ier|= ns16x50::IER::RXEN | ns16x50::IER::RLSC;
     }
-    if(EnabledTxIRQ_) {
+    if(EnTxIRQ_) {
         ier|= ns16x50::IER::TXEN;
     }
     Regs_->ierDlm_.Write(ier);
@@ -133,7 +135,7 @@ void NS16550A::restoreIer()
 
 void NS16550A::EnableRxIRQ()
 {
-    EnabledRxIRQ_= true;
+    EnRxIRQ_= true;
     if(HasInit_) {
         restoreIer();
     }
@@ -141,7 +143,7 @@ void NS16550A::EnableRxIRQ()
 
 void NS16550A::EnableTxIRQ()
 {
-    EnabledTxIRQ_= true;
+    EnTxIRQ_= true;
     if(HasInit_) {
         restoreIer();
         kickTx();
@@ -150,10 +152,10 @@ void NS16550A::EnableTxIRQ()
 
 void NS16550A::DisableIRQ()
 {
-    EnabledRxIRQ_= false;
-    EnabledTxIRQ_= false;
+    EnRxIRQ_= false;
+    EnTxIRQ_= false;
     if(HasInit_) {
-        Regs_->ierDlm_.Write(0x00U);
+        Regs_->ierDlm_.Write(0x00);
     }
 }
 
@@ -176,13 +178,13 @@ void NS16550A::kickTx()
 
 void NS16550A::handleThre()
 {
-    if(!EnabledTxIRQ_) {
+    if(!EnTxIRQ_) {
         // Spurious THRE while TX IRQ disabled: IIR read already acknowledged it.
         return;
     }
     if(TxSoft_.IsEmpty()) {
         // Nothing left to send — clear TXEN to stop THRE storms.
-        EnabledTxIRQ_= false;
+        EnTxIRQ_= false;
         restoreIer();
         return;
     }
@@ -194,7 +196,7 @@ void NS16550A::HandleIRQ()
     using ns16x50::IIR;
 
     const uint8_t IIR= Regs_->iirFcr_.Read();
-    if(0U != (IIR & IIR::NO_IP)) {
+    if(0 != (IIR & IIR::NO_IP)) {
         return;
     }
 
@@ -209,10 +211,10 @@ void NS16550A::HandleIRQ()
         }
         break;
     case IIR::ID_RLS:
-        (void)Regs_->lsr_.Read();
+        std::ignore= Regs_->lsr_.Read();
         break;
     case IIR::ID_MS:
-        (void)Regs_->msr_.Read();
+        std::ignore= Regs_->msr_.Read();
         break;
     case IIR::ID_THRE:
         handleThre();
@@ -225,7 +227,7 @@ void NS16550A::HandleIRQ()
 void NS16550A::setBaudRate()
 {
     Regs_->lcr_.SetBits(ns16x50::LCR::DLAB); //	divisor latch enable
-    Regs_->rthrDll_.Write(Divisor_ & 0xFFU); // LSB
+    Regs_->rthrDll_.Write(Divisor_ & 0xFF);  // LSB
     Regs_->ierDlm_.Write(Divisor_ >> 8);     // MSB
 }
 
@@ -270,3 +272,5 @@ bool NS16550A::isTxEmpty() const { return (Regs_->lsr_.Read() & ns16x50::LSR::TH
 ns16x50::Regs *NS16550A::Regs() const { return Regs_; }
 
 static_assert(cep::SerialDevice<NS16550A>);
+
+} // namespace drv

@@ -167,7 +167,7 @@ Singleton (`ISingleton<Manager>`), wraps S/M/U CSR access. CSR constants are typ
 
 **Key enums**: `UReg` (CYCLE…INSTRETH), `SReg` (SSTATUS…STIMECMP), `MReg` (MSTATUS…PMPADDR0), `MStatusMPP`, `SStatus`, `SIe`, `SAtp`, `MEdeleg`, `MIdeleg`, `MEnvcfg`, `MCounteren`, `Timer` (`INTERVAL_TICKS=1'000'000`), `PMP`.
 
-### 4.3 Arch/Trap — `arch::trap::SupervisorTrap` (`inc/Arch/Trap/Trap.hh`, `src/Arch/Trap/Trap.cc`)
+### 4.3 Arch/Trap — `trap::SupervisorTrap` (`inc/Arch/Trap/Trap.hh`, `src/Arch/Trap/Trap.cc`)
 
 S-mode trap dispatch, **per-hart instance pool** (up to `G_MAX_HARTS=8`), selected via `tp`/`CPUid()`. Each instance holds the trap context: `SCause_` (union, bit63 = interrupt flag), `Epc_`, `SStatus_`, `STval_`, `HartId_`.
 

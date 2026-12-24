@@ -24,7 +24,7 @@ namespace dev {
 
 /// Type-erased device port (lifecycle + optional char + serial).
 /// Not a device base class: it only exposes capabilities the wrapped object has.
-class Handle {
+class Handler {
 private:
     using initFn_u     = int (*)(void *);
     using deinitFn_u   = void (*)(void *);
@@ -44,11 +44,11 @@ private:
     configFn_u PConfig_ {};
 
 public:
-    Handle()= default;
+    Handler()= default;
 
     template <typename D>
         requires cep::DeviceLifecycle<D>
-    explicit Handle(D &impl)
+    explicit Handler(D &impl)
         : PObj_(static_cast<void *>(&impl)),
           PInit_(initThunk<D>),
           PDeinit_(deinitThunk<D>),
@@ -60,9 +60,9 @@ public:
     {
     }
 
-public:
     [[nodiscard]] explicit operator bool() const { return PObj_ != nullptr; }
 
+public:
     [[nodiscard]] bool IsCharDevice() const
     {
         return PReadChar_ != nullptr && PPutChar_ != nullptr;

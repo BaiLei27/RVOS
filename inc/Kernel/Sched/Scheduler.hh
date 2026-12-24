@@ -27,6 +27,12 @@
 #include "Util/ISingleton.hpp"
 
 class Scheduler: public ISingleton<Scheduler> {
+public:
+    using ISingleton<Scheduler>::ISingleton;
+
+    /// Default same-priority quantum, in ticks. One tick keeps the previous RR cadence.
+    static constexpr uint32_t S_DEFAULT_SLICE= 1;
+
 private:
     TaskPool Pool_;
     ReadyQueue Ready_;
@@ -36,22 +42,16 @@ private:
     bool HasStarted_ {};
 
 public:
-    using ISingleton<Scheduler>::ISingleton;
-
-    /// Default same-priority quantum, in ticks. One tick keeps the previous RR cadence.
-    static constexpr uint32_t S_DEFAULT_SLICE= 1U;
-
-public:
     /**
      * @brief Reserve a slot and make a READY task; returns nullptr when the pool is full.
      *        After Start(), a higher-priority task may run before this returns.
      * @param pEntry
      * @param priority
      * @param name
-     * @param preemptible
+     * @param isPreemptible
      * @return Task*
      */
-    [[nodiscard]] Task *Create(void (*pEntry)(), uint8_t priority, std::string_view name, bool preemptible= true);
+    [[nodiscard]] Task *Create(void (*pEntry)(), uint8_t priority, std::string_view name, bool isPreemptible= true);
 
     /// Create the idle task and hand the CPU to the highest-priority ready task. does not return: the caller becomes the abandoned boot context.
     void Start();

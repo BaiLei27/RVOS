@@ -2,7 +2,7 @@
 #include <stdlib.h>
 
 #if !defined(__riscv)
-    #warning  "This program is for RISC-V only"
+    #warning "This program is for RISC-V only"
 #endif
 #if __riscv_xlen == 32
     #define XLEN 32

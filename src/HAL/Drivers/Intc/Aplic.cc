@@ -2,6 +2,8 @@
 
 #include "MMIO/MMIO.hpp"
 
+namespace drv {
+
 Aplic::Aplic(const dts::Node &node): Base_(node.base_) { }
 
 uintptr_t Aplic::regAddr(uint32_t off) const
@@ -19,7 +21,7 @@ int Aplic::Init()
     if(HasInit_) {
         return 0;
     }
-    if(0U == Base_) {
+    if(0 == Base_) {
         return -1;
     }
     mmio::Write(regAddr(S_DOMAINCFG), S_DOMAINCFG_IE); // direct mode (DM=0) + IE
@@ -48,22 +50,22 @@ void Aplic::InitHart(uint32_t hart)
 
 void Aplic::Enable(uint32_t hart, uint16_t irq, uint32_t priority)
 {
-    if(0U == irq || irq > MaxIRQ_) {
+    if(0 == irq || irq > MaxIRQ_) {
         return;
     }
-    mmio::Write(regAddr(S_SOURCECFG + 4U * (irq - 1U)), S_SOURCE_LEVEL_HIGH);
-    mmio::Write(regAddr(S_TARGET_BASE + 4U * (irq - 1U)), (hart << S_TARGET_HART_SHIFT) | (priority & 0xFFU));
-    mmio::SetBits(regAddr(S_SETIE_BASE) + 4U * (irq / 32U), 1U << (irq % 32U));
+    mmio::Write(regAddr(S_SOURCECFG + 4 * (irq - 1)), S_SOURCE_LEVEL_HIGH);
+    mmio::Write(regAddr(S_TARGET_BASE + 4 * (irq - 1)), (hart << S_TARGET_HART_SHIFT) | (priority & 0xFF));
+    mmio::SetBits(regAddr(S_SETIE_BASE) + 4 * (irq / 32), 1U << (irq % 32));
 }
 
 void Aplic::Disable(uint32_t hart, uint16_t irq)
 {
-    // (void)hart;
-    if(0U == irq || irq > MaxIRQ_) {
+    // hart;
+    if(0 == irq || irq > MaxIRQ_) {
         return;
     }
     // CLRIE is write-1-to-clear; only the written word matters.
-    mmio::Write(regAddr(S_CLRIE_BASE) + 4U * (irq / 32U), 1U << (irq % 32U));
+    mmio::Write(regAddr(S_CLRIE_BASE) + 4 * (irq / 32), 1U << (irq % 32));
 }
 
 uint32_t Aplic::Claim(uint32_t hart)
@@ -73,9 +75,11 @@ uint32_t Aplic::Claim(uint32_t hart)
 
 void Aplic::Complete(uint32_t hart, uint16_t irq)
 {
-    // (void)hart;
-    // (void)irq;
-    // Direct-mode APLIC completes on CLAIMI read.
+    // hart;
+    // irq;
+    //  Direct-mode APLIC completes on CLAIMI read.
 }
 
 uint32_t Aplic::MaxIRQ() const { return MaxIRQ_; }
+
+} // namespace drv

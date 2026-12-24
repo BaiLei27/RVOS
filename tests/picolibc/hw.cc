@@ -18,11 +18,11 @@ extern "C" {
     // {
     //     (void)status;
 
-    //     asm volatile("" ::: "memory"); // Ensure all prior memory operations are completed before entering halt state
+    // asm volatile("" ::: "memory"); // Ensure all prior memory operations are completed before entering halt state
 
-    //     while(true) { // Halt cpu by entering infinite loop
-    //         asm volatile("wfi");
-    //     }
+    // while(true) { // Halt cpu by entering infinite loop
+    //     asm volatile("wfi");
+    // }
     // }
 }
 

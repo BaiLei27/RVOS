@@ -73,7 +73,7 @@ s_trap_vector_base:
 /*
  * U→S stub: switch to kernel stack from HartScratch, then park.
  * Full GP save into a user TrapFrame lands with the process model.
- * Offsets must match arch::trap::HartScratch.
+ * Offsets must match trap::HartScratch.
  */
 .Ltrap_from_user:
     sd      sp, 0(t6)          /* userSp_ */

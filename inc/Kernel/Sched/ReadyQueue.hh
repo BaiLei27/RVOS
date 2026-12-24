@@ -22,7 +22,7 @@ struct Task;
 
 class ReadyQueue {
 public:
-    static constexpr uint32_t S_PRIO_LEVELS= 32U; // Priority levels; index 0 is highest priority.
+    static constexpr uint32_t S_PRIO_LEVELS= 32; // Priority levels; index 0 is highest priority.
 
 private:
     std::array<Task *, S_PRIO_LEVELS> Heads_ {};

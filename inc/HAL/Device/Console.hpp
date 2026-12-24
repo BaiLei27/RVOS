@@ -6,7 +6,7 @@
  * Layering:
  *   Console : Char        - the device node the kernel reads/writes (top)
  *   LineDiscipline        - input editing: backspace, kill line (middle)
- *   backing CharDevice    - type-erased Handle (UART / virtio-console / …)
+ *   backing CharDevice    - type-erased Handler (UART / virtio-console / …)
  *
  * IRQ path: UART → Console::Intr (echo + edit). Output path: Printk / PutChar.
  *
@@ -53,7 +53,7 @@ enum class LdiscAction : uint8_t {
 /// Input line editing between the UART and the console reader. xv6 consoleintr / Linux n_tty: backspace erases, Ctrl+U kills the line.
 class LineDiscipline {
 private:
-    static constexpr size_t S_CAP= 128U;
+    static constexpr size_t S_CAP= 128;
 
     util::CircBuffer<uint8_t, S_CAP> Buf_ {};
     size_t Erased_ {}; // chars removed by the last BACKSPACE / KILL_LINE
@@ -67,20 +67,21 @@ public:
 
 /// The system console singleton over a bound CharDevice.
 class Console: public Char, public ISingleton<Console> {
+public:
+    using ISingleton<Console>::ISingleton;
+
 private:
-    Handle Backing_; // Type-erased char backend; board owns the driver object.
+    Handler Backing_; // Type-erased char backend; board owns the driver object.
     LineDiscipline Ldisc_ {};
     std::string_view Prompt_;
 
 public:
-    using ISingleton<Console>::ISingleton;
-
     /// Bind any lifecycle + char device (concrete type; usually from board TU).
     template <typename D>
         requires cep::DeviceLifecycle<D> && cep::CharDevice<D>
     void Bind(D &backing)
     {
-        Backing_= Handle { backing };
+        Backing_= Handler { backing };
     }
 
     [[nodiscard]] bool HasBound() const;
@@ -99,10 +100,10 @@ public:
     int Printk(Args &&...args) const
     {
         int total      = 0;
-        bool isOK      = true;
-        const auto SINK= [&total, &isOK](int written) { written < 0 ? isOK= true : total+= written; };
+        bool isOk      = true;
+        const auto SINK= [&total, &isOk](int written) { written < 0 ? isOk= true : total+= written; };
         (SINK(put(args)), ...);
-        return isOK ? total : -1;
+        return isOk ? total : -1;
     }
 
 private:
@@ -125,7 +126,7 @@ private:
                 if(put('-') < 0) {
                     return -1;
                 }
-                const int DIGITS= putDec(0U - static_cast<uint64_t>(value));
+                const int DIGITS= putDec(0 - static_cast<uint64_t>(value));
                 return DIGITS < 0 ? -1 : DIGITS + 1;
             }
         }

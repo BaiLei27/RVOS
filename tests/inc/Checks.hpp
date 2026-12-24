@@ -7,11 +7,16 @@
 namespace tst {
 
 class Checks {
+private:
+    int Total_ {};
+    int Passed_ {};
+    int Failed_ {};
+
 public:
-    void Check(bool cond, std::string_view msg)
+    void Check(bool isCond, std::string_view msg)
     {
         ++Total_;
-        if(cond) {
+        if(isCond) {
             ++Passed_;
             return;
         }
@@ -20,10 +25,10 @@ public:
     }
 
     template <typename... Args>
-    void Check(bool cond, std::format_string<Args...> fmt, Args &&...args)
+    void Check(bool isCond, std::format_string<Args...> fmt, Args &&...args)
     {
         ++Total_;
-        if(cond) {
+        if(isCond) {
             ++Passed_;
             return;
         }
@@ -54,11 +59,6 @@ public:
     [[nodiscard]] int Passed() const { return Passed_; }
 
     [[nodiscard]] int Failed() const { return Failed_; }
-
-private:
-    int Total_ {};
-    int Passed_ {};
-    int Failed_ {};
 };
 
 } // namespace tst

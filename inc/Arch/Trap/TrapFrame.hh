@@ -21,7 +21,7 @@
 
 #include <cstdint>
 
-namespace arch::trap {
+namespace trap {
 
 /// Caller-saved GP frame on the kernel stack (matches trap_entry.S offsets).
 struct GpFrame {
@@ -60,4 +60,4 @@ struct HartScratch {
     uint64_t userT6_; // user t6 parked from sscratch after swap
 };
 
-} // namespace arch::trap
+} // namespace trap

@@ -8,13 +8,13 @@ LdiscAction LineDiscipline::Input(uint8_t c)
 
     switch(c) {
     case '\b':
-    case 0x7FU: // DEL
+    case 0x7F: // DEL
         if(!Buf_.PopBack()) {
             return LdiscAction::NONE;
         }
         Erased_= 1;
         return LdiscAction::BACKSPACE;
-    case 0x15U: // Ctrl+U: kill line
+    case 0x15: // Ctrl+U: kill line
         if(Buf_.IsEmpty()) {
             return LdiscAction::NONE;
         }
@@ -55,7 +55,7 @@ void Console::SetPrompt(std::string_view prompt)
 {
     Prompt_= prompt;
     if(!Prompt_.empty()) {
-        (void)Printk(Prompt_);
+        Printk(Prompt_);
     }
 }
 
@@ -94,7 +94,7 @@ void Console::Intr(uint8_t raw)
         while(Ldisc_.Read().has_value()) {
         }
         if(!Prompt_.empty()) {
-            (void)Printk(Prompt_);
+            Printk(Prompt_);
         }
     }
 }
@@ -130,7 +130,7 @@ int Console::put(std::string_view text) const
 
 int Console::put(const char *pText) const
 {
-    if(nullptr == pText) {
+    if(!pText) {
         return 0;
     }
     return put(std::string_view { pText });
@@ -156,7 +156,7 @@ int Console::putHex(uint64_t value) const
     constexpr char G_DIGITS[]= "0123456789abcdef";
     char buf[18]             = { '0', 'x' };
     for(int i= 0; i < 16; ++i) {
-        buf[2 + i]= G_DIGITS[(value >> (60 - 4 * i)) & 0xFU];
+        buf[2 + i]= G_DIGITS[(value >> (60 - 4 * i)) & 0xF];
     }
     return put(std::string_view { buf, 18 });
 }
@@ -165,14 +165,14 @@ int Console::putDec(uint64_t value) const
 {
     char buf[20] {};
     int n= 0;
-    if(0U == value) {
+    if(0 == value) {
         buf[n++]= '0';
     } else {
         char tmp[20] {};
         int m= 0;
-        while(0U != value) {
-            tmp[m++]= static_cast<char>('0' + (value % 10U));
-            value/= 10U;
+        while(0 != value) {
+            tmp[m++]= static_cast<char>('0' + (value % 10));
+            value/= 10;
         }
         while(m > 0) {
             buf[n++]= tmp[--m];

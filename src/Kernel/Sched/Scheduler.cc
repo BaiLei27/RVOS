@@ -6,8 +6,8 @@
 #include "Trap/Trap.hh"
 
 namespace {
-constexpr uint8_t G_PRIO_IDLE  = ReadyQueue::S_PRIO_LEVELS - 1U; // lowest priority
-constexpr uint8_t G_PRIO_NORMAL= 16U;
+constexpr uint8_t G_PRIO_IDLE  = ReadyQueue::S_PRIO_LEVELS - 1; // lowest priority
+constexpr uint8_t G_PRIO_NORMAL= 16;
 } // namespace
 
 /// Idle thread entry; defined below and registered by Start().
@@ -35,20 +35,20 @@ bool Scheduler::IsStacksOk() const
 
 uint64_t Scheduler::lockIRQ()
 {
-    return arch::csr::Manager::SaveAndDisableInterrupts();
+    return csr::Manager::SaveAndDisableInterrupts();
 }
 
 void Scheduler::unlockIRQ(uint64_t savedSstatus)
 {
-    arch::csr::Manager::Instance().RestoreInterrupts(savedSstatus);
+    csr::Manager::Instance().RestoreInterrupts(savedSstatus);
 }
 
 bool Scheduler::isFromThread(uint64_t savedSstatus)
 {
-    return 0U != (savedSstatus & static_cast<uint64_t>(arch::csr::SStatus::SIE));
+    return 0 != (savedSstatus & static_cast<uint64_t>(csr::SStatus::SIE));
 }
 
-Task *Scheduler::Create(void (*pEntry)(), uint8_t priority, std::string_view name, bool preemptible)
+Task *Scheduler::Create(void (*pEntry)(), uint8_t priority, std::string_view name, bool isPreemptible)
 {
     if(!pEntry) return nullptr;
 
@@ -59,13 +59,13 @@ Task *Scheduler::Create(void (*pEntry)(), uint8_t priority, std::string_view nam
         return nullptr;
     }
 
-    const uint32_t SLOT= Pool_.IndexOf(*pTask);
-    pTask->priority_   = priority < ReadyQueue::S_PRIO_LEVELS ? priority : G_PRIO_NORMAL;
-    pTask->preemptible_= preemptible;
-    pTask->wakeTick_   = 0U;
-    pTask->sliceLeft_  = S_DEFAULT_SLICE;
-    pTask->next_       = nullptr;
-    pTask->waitNext_   = nullptr;
+    const uint32_t SLOT  = Pool_.IndexOf(*pTask);
+    pTask->priority_     = priority < ReadyQueue::S_PRIO_LEVELS ? priority : G_PRIO_NORMAL;
+    pTask->isPreemptible_= isPreemptible;
+    pTask->wakeTick_     = 0;
+    pTask->sliceLeft_    = S_DEFAULT_SLICE;
+    pTask->next_         = nullptr;
+    pTask->waitNext_     = nullptr;
     name.copy(pTask->name_.data(), name.size());
 
     // Seed the context so the first arch_ctx_switch resumes at task_trampoline
@@ -136,9 +136,9 @@ bool Scheduler::isPreemptNeeded(const Task &running) const
 
     if(TOP < running.priority_) return true; // Higher priority ready: always preempt.
 
-    return running.preemptible_ // same priority: switch only after the slice ends
+    return running.isPreemptible_ // same priority: switch only after the slice ends
         && (TOP == running.priority_)
-        && (0U == running.sliceLeft_);
+        && (0 == running.sliceLeft_);
 }
 
 void Scheduler::checkStacks()
@@ -204,17 +204,17 @@ void Scheduler::OnTick()
     const uint32_t NOW= TickCount_; // wake every sleeper whose deadline has passed
     for(uint32_t i= 0; i < Pool_.Capacity(); ++i) {
         Task &task= Pool_.At(i);
-        if(TaskState::SLEEPING == task.state_ && NOW - task.wakeTick_ >= 0) {
+        if(TaskState::SLEEPING == task.state_ && static_cast<int32_t>(NOW - task.wakeTick_) >= 0) {
             enqueue(task);
         }
     }
 
-    if(PCurrent_ && PCurrent_->preemptible_ && PCurrent_->sliceLeft_ > 0U) {
+    if(PCurrent_ && PCurrent_->isPreemptible_ && PCurrent_->sliceLeft_ > 0) {
         --PCurrent_->sliceLeft_;
     }
 
     if(PCurrent_ && isPreemptNeeded(*PCurrent_)) { // defer reschedule to trap exit when policy demands it
-        arch::trap::SupervisorTrap::RequestResched();
+        trap::SupervisorTrap::RequestResched();
     }
     checkStacks();
     unlockIRQ(SAVED);
@@ -245,7 +245,7 @@ void Scheduler::blockCurrent(TaskState state)
 
 void Scheduler::Sleep(uint32_t ticks)
 {
-    if(!HasStarted_ || 0U == ticks) {
+    if(!HasStarted_ || 0 == ticks) {
         return;
     }
     const uint64_t SAVED= lockIRQ();
@@ -280,7 +280,7 @@ void Scheduler::readyAndMaybeSwitch(Task &task, uint64_t savedSstatus)
         return;
     }
 
-    arch::trap::SupervisorTrap::RequestResched();
+    trap::SupervisorTrap::RequestResched();
 }
 
 void Scheduler::Unblock(Task &task)
@@ -334,7 +334,7 @@ void Scheduler::WakeAll(WaitQueue &queue)
             }
             schedule();
         } else {
-            arch::trap::SupervisorTrap::RequestResched();
+            trap::SupervisorTrap::RequestResched();
         }
     }
     unlockIRQ(SAVED);

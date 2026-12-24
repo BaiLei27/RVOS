@@ -15,12 +15,12 @@
 #include "Util/ISingleton.hpp"
 
 class Kernel: public ISingleton<Kernel> {
-private:
-    uint64_t TickCount_ {};
-    bool Ready_ {};
-
 public:
     using ISingleton<Kernel>::ISingleton;
+
+private:
+    uint64_t TickCount_ {};
+    bool IsReady_ {};
 
 public:
     int Run();

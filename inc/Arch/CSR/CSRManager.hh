@@ -19,7 +19,7 @@
 
 #include "Util/ISingleton.hpp"
 
-namespace arch::csr {
+namespace csr {
 
 /// Unprivileged CSRs (U/S/M; counters need scounteren / mcounteren).
 enum class UReg : uint16_t {
@@ -127,37 +127,37 @@ enum class SAtp : uint64_t {
 
 /// Machine-mode Exception Delegation Register flags (medeleg) Controls which exceptions are delegated from M-mode to S-mode
 enum class MEdeleg : uint16_t {
-    ALL= 0xffffU, // Delegate all exceptions to S-mode
+    ALL= 0xffff, // Delegate all exceptions to S-mode
 
     // Instruction-related exceptions
-    DIAME= 1U << 0, // Delegate Instruction Address Misaligned Exception
-    DIAFE= 1U << 1, // Delegate Instruction Access Fault Exception
-    DIIE = 1U << 2, // Delegate Illegal Instruction Exception
-    DBE  = 1U << 3, // Delegate Breakpoint Exception
+    DIAME= 1 << 0, // Delegate Instruction Address Misaligned Exception
+    DIAFE= 1 << 1, // Delegate Instruction Access Fault Exception
+    DIIE = 1 << 2, // Delegate Illegal Instruction Exception
+    DBE  = 1 << 3, // Delegate Breakpoint Exception
 
     // Load/Store-related exceptions
-    DLAME= 1U << 4, // Delegate Load Address Misaligned Exception
-    DLAFE= 1U << 5, // Delegate Load Access Fault Exception
-    DSAME= 1U << 6, // Delegate Store/AMO Address Misaligned Exception
-    DSAFE= 1U << 7, // Delegate Store/AMO Access Fault Exception
+    DLAME= 1 << 4, // Delegate Load Address Misaligned Exception
+    DLAFE= 1 << 5, // Delegate Load Access Fault Exception
+    DSAME= 1 << 6, // Delegate Store/AMO Address Misaligned Exception
+    DSAFE= 1 << 7, // Delegate Store/AMO Access Fault Exception
 
     // Environment call exceptions
-    DECFU= 1U << 8, // Delegate eCall from U-mode Exception
-    DECFS= 1U << 9, // Delegate eCall from S-mode Exception
+    DECFU= 1 << 8, // Delegate eCall from U-mode Exception
+    DECFS= 1 << 9, // Delegate eCall from S-mode Exception
 
     // Page fault exceptions
-    DIPF = 1U << 12, // Delegate Instruction Page Fault Exception
-    DLPF = 1U << 13, // Delegate Load Page Fault Exception
-    DSPFE= 1U << 15, // Delegate Store/AMO Page Fault Exception
+    DIPF = 1 << 12, // Delegate Instruction Page Fault Exception
+    DLPF = 1 << 13, // Delegate Load Page Fault Exception
+    DSPFE= 1 << 15, // Delegate Store/AMO Page Fault Exception
 };
 
 /// Machine-mode Interrupt Delegation Register flags (mideleg) Controls which interrupts are delegated from M-mode to S-mode
 enum class MIdeleg : uint16_t {
-    ALL= 0xffffU, // Delegate all interrupts to S-mode
+    ALL= 0xffff, // Delegate all interrupts to S-mode
 
-    SSIP= 1U << 1, // Delegate Supervisor Software Interrupt Pending
-    STIP= 1U << 5, // Delegate Supervisor Timer Interrupt Pending
-    SEIP= 1U << 9, // Delegate Supervisor External Interrupt Pending
+    SSIP= 1 << 1, // Delegate Supervisor Software Interrupt Pending
+    STIP= 1 << 5, // Delegate Supervisor Timer Interrupt Pending
+    SEIP= 1 << 9, // Delegate Supervisor External Interrupt Pending
 };
 
 /// Machine Environment Configuration Register flags (menvcfg)
@@ -172,13 +172,13 @@ enum class MCounteren : uint8_t {
 
 /// Timer configuration constants
 enum class Timer : uint32_t {
-    INTERVAL_TICKS= 1'000'000U, // Timer interrupt interval in ticks (1 second at 1MHz)
+    INTERVAL_TICKS= 1'000'000, // Timer interrupt interval in ticks (1 second at 1MHz)
 };
 
 /// Physical Memory Protection flags (pmpcfg0 byte0 + pmpaddr0)
 enum class PMP : uint64_t {
-    ADDR0_ALL   = 0x3fffffffffffffULL, // pmpaddr0: top of TOR range (covers all PA with TOR)
-    CFG0_TOR_RWX= 0xfULL,              // pmpcfg0: A=TOR (bits[4:3]=01), R/W/X — not NAPOT (0x1f)
+    ADDR0_ALL   = 0x3fffffffffffff, // pmpaddr0: top of TOR range (covers all PA with TOR)
+    CFG0_TOR_RWX= 0xf,              // pmpcfg0: A=TOR (bits[4:3]=01), R/W/X — not NAPOT (0x1f)
 };
 
 class Manager: public ISingleton<Manager> {
@@ -272,4 +272,4 @@ void Manager::ClearBits(uint64_t mask)
     __asm__ volatile("csrrc zero, %0, %1" : : "i"(static_cast<uint16_t>(C)), "r"(mask) : "memory");
 }
 
-} // namespace arch::csr
+} // namespace csr

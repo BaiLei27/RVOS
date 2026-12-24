@@ -1,6 +1,8 @@
 #include "MMIO/MMIO.hpp"
 #include "Drivers/Intc/Plic.hh"
 
+namespace drv {
+
 Plic::Plic(const dts::Node &node)
     : Base_(node.base_)
 {
@@ -11,7 +13,7 @@ int Plic::Init()
     if(HasInit_) {
         return 0;
     }
-    if(0U == Base_) {
+    if(0 == Base_) {
         return -1;
     }
     HasInit_= true;
@@ -31,7 +33,7 @@ std::string_view Plic::Name()
 uint32_t Plic::sContext(uint32_t hart)
 {
     // QEMU virt: context 2*hart is M-mode, 2*hart+1 is S-mode.
-    return 2U * hart + 1U;
+    return 2 * hart + 1;
 }
 
 uintptr_t Plic::priorityAddr(uint16_t irq) const
@@ -42,7 +44,7 @@ uintptr_t Plic::priorityAddr(uint16_t irq) const
 uintptr_t Plic::enableAddr(uint32_t hart, uint16_t irq) const
 {
     const uint32_t CTX= sContext(hart);
-    return Base_ + S_CONTEXT_ENABLE_BASE + S_CONTEXT_ENABLE_SIZE * CTX + 4U * (irq / 32U);
+    return Base_ + S_CONTEXT_ENABLE_BASE + S_CONTEXT_ENABLE_SIZE * CTX + 4 * (irq / 32);
 }
 
 uintptr_t Plic::thresholdAddr(uint32_t hart) const
@@ -62,19 +64,19 @@ void Plic::InitHart(uint32_t hart)
 
 void Plic::Enable(uint32_t hart, uint16_t irq, uint32_t priority)
 {
-    if(0U == irq || irq > MaxIRQ_) {
+    if(0 == irq || irq > MaxIRQ_) {
         return;
     }
     mmio::Write(priorityAddr(irq), priority);
-    mmio::SetBits(enableAddr(hart, irq), 1U << (irq % 32U));
+    mmio::SetBits(enableAddr(hart, irq), 1U << (irq % 32));
 }
 
 void Plic::Disable(uint32_t hart, uint16_t irq)
 {
-    if(0U == irq || irq > MaxIRQ_) {
+    if(0 == irq || irq > MaxIRQ_) {
         return;
     }
-    mmio::ClearBits(enableAddr(hart, irq), 1U << (irq % 32U));
+    mmio::ClearBits(enableAddr(hart, irq), 1U << (irq % 32));
 }
 
 uint32_t Plic::Claim(uint32_t hart)
@@ -84,7 +86,9 @@ uint32_t Plic::Claim(uint32_t hart)
 
 void Plic::Complete(uint32_t hart, uint16_t irq)
 {
-    mmio::Write(claimAddr(hart), irq);
+    mmio::Write<uint32_t>(claimAddr(hart), irq); // PLIC claim/complete is a 32-bit register
 }
 
 uint32_t Plic::MaxIRQ() const { return MaxIRQ_; }
+
+} // namespace drv

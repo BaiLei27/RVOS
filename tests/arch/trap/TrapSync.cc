@@ -5,17 +5,26 @@
 #include "Trap/Trap.hh"
 #include "CSR/CSRManager.hh"
 
-namespace arch::trap {
+namespace trap {
 int g_started= 0;
 
 /** Deliberate sync exceptions; verify scause after handler returns via sret. */
 class SyncTrapTest {
+private:
+    static constexpr uintptr_t G_FAULT_ADDRESS= 0x200;
+
+    struct Case {
+        std::string_view label_;
+        std::optional<SyncException> expect_;
+        void (*trigger_)();
+    };
+
+    static const std::array<Case, 7> G_CASES; // defined after method declarations
+
 public:
     static void RunAll();
 
 private:
-    static constexpr uintptr_t G_FAULT_ADDRESS= 0x200U;
-
     [[nodiscard]] static uint64_t readScause();
     [[nodiscard]] static uint64_t readSepc();
     [[nodiscard]] static uint64_t readStval();
@@ -30,26 +39,20 @@ private:
     static void triggerBreakpoint();
     static void triggerEcall();
 
-    struct Case {
-        std::string_view label_;
-        std::optional<SyncException> expect_;
-        void (*trigger_)();
-    };
-
-    static constexpr std::array<Case, 7> G_CASES {
-        {
-         { .label_= "store access fault", .expect_= SyncException::STORE_AMO_FAULT, .trigger_= triggerStoreAccessFault },
-         { .label_= "load access fault", .expect_= SyncException::LOAD_ACCESS_FAULT, .trigger_= triggerLoadAccessFault },
-         { .label_= "store addr misaligned", .expect_= SyncException::STORE_ADDR_MISALIGNED, .trigger_= triggerStoreMisaligned },
-         { .label_= "load addr misaligned", .expect_= SyncException::LOAD_ADDR_MISALIGNED, .trigger_= triggerLoadMisaligned },
-         { .label_= "illegal instruction", .expect_= SyncException::ILLEGAL_INST, .trigger_= triggerIllegalInst },
-         { .label_= "breakpoint", .expect_= SyncException::BREAKPOINT, .trigger_= triggerBreakpoint },
-         { .label_= "ecall S-mode", .expect_= SyncException::ECALL_FROM_S_MODE, .trigger_= triggerEcall },
-         }
-    }; // note: constexpr requires all members to be literal types
-
     static void runOne(const Case &tc);
 };
+
+const std::array<SyncTrapTest::Case, 7> SyncTrapTest::G_CASES {
+    {
+     { .label_= "store access fault", .expect_= SyncException::STORE_AMO_FAULT, .trigger_= triggerStoreAccessFault },
+     { .label_= "load access fault", .expect_= SyncException::LOAD_ACCESS_FAULT, .trigger_= triggerLoadAccessFault },
+     { .label_= "store addr misaligned", .expect_= SyncException::STORE_ADDR_MISALIGNED, .trigger_= triggerStoreMisaligned },
+     { .label_= "load addr misaligned", .expect_= SyncException::LOAD_ADDR_MISALIGNED, .trigger_= triggerLoadMisaligned },
+     { .label_= "illegal instruction", .expect_= SyncException::ILLEGAL_INST, .trigger_= triggerIllegalInst },
+     { .label_= "breakpoint", .expect_= SyncException::BREAKPOINT, .trigger_= triggerBreakpoint },
+     { .label_= "ecall S-mode", .expect_= SyncException::ECALL_FROM_S_MODE, .trigger_= triggerEcall },
+     }
+}; // note: constexpr requires all members to be literal types
 
 void RunSyncTests();
 
@@ -76,7 +79,7 @@ uint64_t SyncTrapTest::readStval()
 
 uint64_t SyncTrapTest::syncCauseCode(uint64_t scause)
 {
-    return scause & 0x7FFF'FFFF'FFFF'FFFFULL;
+    return scause & 0x7FFF'FFFF'FFFF'FFFF;
 }
 
 bool SyncTrapTest::isInterrupt(uint64_t scause)
@@ -146,22 +149,22 @@ void SyncTrapTest::runOne(const Case &tc)
         return;
     }
 
-    const bool OK= !tc.expect_.has_value()
-                || static_cast<uint64_t>(*tc.expect_) == CODE;
+    bool isOk= !tc.expect_.has_value()
+            || static_cast<uint64_t>(*tc.expect_) == CODE;
 
     std::println("[{}] {} scause={} ({}) sepc=0x{:x} stval=0x{:x}",
-                 tc.label_,                                       // string_view safe, no null-term risk
-                 OK ? "OK" : "FAIL",                              // const char* literals are fine
-                 CODE,                                            // decimal integer
-                 arch::trap::SupervisorTrap::ExceptionName(CODE), // returns string_view, safe
-                 SEPC,                                            // hex with 0x prefix
-                 STVAL);                                          // hex with 0x prefix
+                 tc.label_,                                 // string_view safe, no null-term risk
+                 isOk ? "OK" : "FAIL",                      // const char* literals are fine
+                 CODE,                                      // decimal integer
+                 trap::SupervisorTrap::ExceptionName(CODE), // returns string_view, safe
+                 SEPC,                                      // hex with 0x prefix
+                 STVAL);                                    // hex with 0x prefix
 
-    if(tc.expect_.has_value() && !OK) {
+    if(tc.expect_.has_value() && !isOk) {
         auto expected= static_cast<uint64_t>(*tc.expect_); // extract once, avoid repeated cast
         std::println("  -> expected scause={} ({})",
-                     expected,                                             // decimal integer
-                     arch::trap::SupervisorTrap::ExceptionName(expected)); // string_view safe
+                     expected,                                       // decimal integer
+                     trap::SupervisorTrap::ExceptionName(expected)); // string_view safe
     }
 }
 
@@ -176,12 +179,10 @@ void SyncTrapTest::RunAll()
     std::println("=== done ===");
 }
 
-} // namespace arch::trap
+} // namespace trap
 
 int main()
 {
-    using namespace arch; // NOLINT
-
     csr::Manager::Instance().StartSupervisorMode([] {
         if(csr::Manager::CPUid() == 0) {
             trap::SupervisorTrap::Init();
@@ -192,7 +193,7 @@ int main()
             while(trap::g_started == 0)
                 ;
             trap::SupervisorTrap::Init();
-            std::println("hart {} starting...", arch::csr::Manager::CPUid());
+            std::println("hart {} starting...", csr::Manager::CPUid());
         }
     });
     return 0;

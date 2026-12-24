@@ -32,17 +32,17 @@ namespace util {
 /// Ring buffer holding up to N elements of T; a full buffer never overwrites.
 template <typename T, size_t N>
 class CircBuffer {
-    static_assert(N > 0U, "CircBuffer needs a non-zero capacity");
-
 private:
-    std::array<T, N> Buf_;
+    static_assert(N > 0, "CircBuffer needs a non-zero capacity");
+
+    std::array<T, N> Buf_ {};
     size_t Head_ {};
     size_t Size_ {};
 
 public:
-    [[nodiscard]] bool IsEmpty() const { return 0U == Size_; }
+    [[nodiscard]] bool IsEmpty() const { return 0 == Size_; }
 
-    bool Full() const { return Size_ == N; }
+    [[nodiscard]] bool IsFull() const { return Size_ == N; }
 
     size_t Size() const { return Size_; }
 
@@ -51,7 +51,7 @@ public:
     /// Append one element by copy; returns false when the buffer is full.
     bool Push(const T &value)
     {
-        if(Full()) {
+        if(IsFull()) {
             return false;
         }
         Buf_[(Head_ + Size_) % N]= value;
@@ -62,7 +62,7 @@ public:
     /// Append one element by move; returns false when the buffer is full. enables support for move-only types (e.g., std::unique_ptr).
     bool Push(T &&value)
     {
-        if(Full()) {
+        if(IsFull()) {
             return false;
         }
         Buf_[(Head_ + Size_) % N]= std::move(value);
@@ -82,7 +82,7 @@ public:
             return std::nullopt;
         }
         std::optional<T> res { std::move(Buf_[Head_]) };
-        Head_= (Head_ + 1U) % N;
+        Head_= (Head_ + 1) % N;
         --Size_;
         return res;
     }
@@ -100,8 +100,8 @@ public:
     /// Logically clear the buffer @warning Does NOT invoke destructors of the contained elements.
     void Clear()
     {
-        Head_= 0U;
-        Size_= 0U;
+        Head_= 0;
+        Size_= 0;
     }
 
     /// Peek at the oldest element without removing it; nullptr when empty.

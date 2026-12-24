@@ -25,14 +25,14 @@
 
 namespace ns16x50 {
 struct Regs {
-    MMIO<uint8_t> rthrDll_; // (r) Receiver Holding Register | (w) Transmitter Holding Register | DLL(lcr DLAB=1)
-    MMIO<uint8_t> ierDlm_;  // (rw) Interrupt Enable Register | DLM(lcr DLAB=1)
-    MMIO<uint8_t> iirFcr_;  // (r)Interrupt Status Register | (w) FIFO Control Register
-    MMIO<uint8_t> lcr_;     // (rw) Line Control Register
-    MMIO<uint8_t> mcr_;     // (rw) Modem Control Register
-    MMIO<uint8_t> lsr_;     // (r) Line Status Register
-    MMIO<uint8_t> msr_;     // (r) Modem Status Register
-    MMIO<uint8_t> scr_;     // (rw) Scratch Register, it has only limited use.
+    mmio::MMIO<uint8_t> rthrDll_; // (r) Receiver Holding Register | (w) Transmitter Holding Register | DLL(lcr DLAB=1)
+    mmio::MMIO<uint8_t> ierDlm_;  // (rw) Interrupt Enable Register | DLM(lcr DLAB=1)
+    mmio::MMIO<uint8_t> iirFcr_;  // (r)Interrupt Status Register | (w) FIFO Control Register
+    mmio::MMIO<uint8_t> lcr_;     // (rw) Line Control Register
+    mmio::MMIO<uint8_t> mcr_;     // (rw) Modem Control Register
+    mmio::MMIO<uint8_t> lsr_;     // (r) Line Status Register
+    mmio::MMIO<uint8_t> msr_;     // (r) Modem Status Register
+    mmio::MMIO<uint8_t> scr_;     // (rw) Scratch Register, it has only limited use.
 };
 
 enum IER : uint8_t { // NOLINT
@@ -130,21 +130,23 @@ enum MSR : uint8_t { // NOLINT
 
 } // namespace ns16x50
 
-class NS16550A final: public Serial {
+namespace drv {
+
+class NS16550A final: public dev::Serial {
 private:
     static constexpr size_t S_TX_FIFO_DEPTH= 16;
     static constexpr size_t S_TX_SOFT_CAP  = 64;
-    drv::uart::Config Cfg_;
+    uart::Config Cfg_;
     ns16x50::Regs *const Regs_ {}; // NOLINT
-    uintptr_t PhysAddr_ { 0x10000000UL };
-    uint32_t ClockHz_ { 1843200U };
+    uintptr_t PhysAddr_ { 0x10000000 };
+    uint32_t ClockHz_ { 1843200 };
     uint32_t Divisor_ { 1 };
     util::CircBuffer<uint8_t, S_TX_SOFT_CAP> TxSoft_ {};
 
     bool HasInit_ {};
-    bool EnabledRxIRQ_ {};
-    bool EnabledTxIRQ_ {};
-    bool FifoEnabled_ { true };
+    bool EnRxIRQ_ {};
+    bool EnTxIRQ_ {};
+    bool EnFifo_ { true };
 
 public:
     NS16550A(uintptr_t base, uint16_t irq);
@@ -158,8 +160,8 @@ public:
     [[nodiscard]] std::optional<uint8_t> ReadChar();
     int PutChar(uint8_t c);
 
-    int SetConfig(const drv::uart::Config &cfg);
-    int Config(drv::uart::Config &cfg) const;
+    int SetConfig(const uart::Config &cfg);
+    int Config(uart::Config &cfg) const;
 
     void EnableRxIRQ() override;
     void EnableTxIRQ() override;
@@ -167,7 +169,7 @@ public:
     void HandleIRQ() override;
 
 private:
-    bool matchesPowerUpDefaults() const;
+    bool isPowerUpDefaults() const;
     void applyUartConfig();
     void setBaudRate();
     uint8_t buildLcr() const;
@@ -181,3 +183,5 @@ private:
     bool isRxReady() const;
     bool isTxEmpty() const;
 };
+
+} // namespace drv

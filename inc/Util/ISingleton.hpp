@@ -4,12 +4,18 @@
 /// `explicit Foo(Access a) : ISingleton<Foo>(a) {}`.
 template <typename Derived>
 class ISingleton {
+protected:
+    struct Access {
+        constexpr Access()= default;
+    };
+
 public:
     ISingleton(const ISingleton &)            = delete;
     ISingleton(ISingleton &&)                 = delete;
     ISingleton &operator= (const ISingleton &)= delete;
     ISingleton &operator= (ISingleton &&)     = delete;
 
+public:
     static Derived &Instance()
     {
         static Derived s_inst { Access {} };
@@ -17,10 +23,6 @@ public:
     }
 
 protected:
-    struct Access {
-        constexpr Access()= default;
-    };
-
     explicit ISingleton(Access /*unused*/) { }
 
     ~ISingleton()= default; // Non-virtual: CRTP singletons are not deleted through ISingleton*.

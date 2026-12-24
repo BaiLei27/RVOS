@@ -3,7 +3,7 @@
  * @author Swan BaiLei27 (https://github.com/BaiLei27)
  * @brief Supervisor-mode trap handling (S-mode, direct stvec).
  *
- * A trap's CSR snapshot is a stack-local arch::trap::Context, never a member: a task
+ * A trap's CSR snapshot is a stack-local trap::Context, never a member: a task
  * may switch away inside a handler, so shared storage would let another task
  * clobber its sepc. Only the hook registry and the per-hart reschedule flag
  * are shared state.
@@ -20,7 +20,7 @@
 
 #include "Trap/TrapFrame.hh"
 
-namespace arch::trap {
+namespace trap {
 
 /// scause Exception Code when Interrupt=0 (Privileged ISA 1.13 Table).
 enum class SyncException : uint8_t {
@@ -65,7 +65,7 @@ struct Context {
     uint64_t hartId_ {};
 
     [[nodiscard]] bool IsInterrupt() const;
-    [[nodiscard]] bool FromUser() const;
+    [[nodiscard]] bool IsFromUser() const;
     uint64_t Code() const;
 };
 
@@ -99,4 +99,4 @@ private:
     [[noreturn]] static void panic(const Context &ctx, const char *pMsg);
 };
 
-} // namespace arch::trap
+} // namespace trap
