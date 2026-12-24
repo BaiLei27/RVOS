@@ -3,23 +3,22 @@
  * @author Swan BaiLei27 (https://github.com/BaiLei27)
  * @brief Supervisor-mode trap handling (S-mode, direct stvec).
  *
- * @version 0.1
- * @ref
+ * A trap's CSR snapshot is a stack-local arch::trap::Context, never a member: a task
+ * may switch away inside a handler, so shared storage would let another task
+ * clobber its sepc. Only the hook registry and the per-hart reschedule flag
+ * are shared state.
+ *
+ * @version 0.2
+ * @ref Zephyr z_riscv_exc_handle(esf), xv6 kerneltrap()
  * @date 26-12-15-17:39 zte
  *
  * @copyright Copyright (c) 2026 Swan BaiLei27 <SwanBaiLei2Seven@foxmail.com>
  */
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
 #include <string_view>
 
 #include "Trap/TrapFrame.hh"
-
-namespace arch::csr {
-class Manager;
-} // namespace arch::csr
 
 namespace arch::trap {
 
@@ -44,7 +43,7 @@ enum class SyncException : uint8_t {
     HARDWARE_ERROR  = 19,
 };
 
-/// scause Exception Code when Interrupt=1 (Privileged ISA 1.13 Table).
+/// scause Interrupt Code when Interrupt=1 (Privileged ISA 1.13 Table).
 enum class InterruptCause : uint8_t {
     SUPERVISOR_SOFTWARE= 1,
     SUPERVISOR_TIMER   = 5,
@@ -52,49 +51,52 @@ enum class InterruptCause : uint8_t {
     COUNTER_OVERFLOW   = 13,
 };
 
+/// Hook callback shapes. Plain function pointers on purpose: ISR-safe, no heap.
+using tickHandler_u= void (*)() noexcept;
+using irqHandler_u = void (*)() noexcept;
+using reschedHook_u= void (*)() noexcept;
+
+/// One trap's CSR snapshot; lives on the interrupted stack for the call only.
+struct Context {
+    uint64_t scause_ {};
+    uint64_t sepc_ {};
+    uint64_t stval_ {};
+    uint64_t sstatus_ {};
+    uint64_t hartId_ {};
+
+    [[nodiscard]] bool IsInterrupt() const;
+    [[nodiscard]] bool FromUser() const;
+    uint64_t Code() const;
+};
+
+/// Stateless S-mode trap subsystem: vector install, dispatch and hook registry.
 class SupervisorTrap {
-private:
-    /** scause: bit63 = interrupt, bits[62:0] = code */
-    union SCause {
-        uint64_t raw_= 0;
-
-        struct {
-            uint64_t code_     : 63;
-            uint64_t interrupt_: 1;
-        };
-    } SCause_;
-
-    static constexpr size_t G_MAX_HARTS= 8;
-
-    uint64_t HartId_ = 0;
-    uint64_t Epc_    = 0;
-    uint64_t SStatus_= 0;
-    uint64_t STval_  = 0;
-
 public:
-    /** Per-hart trap context (not a process-wide singleton). */
-    static SupervisorTrap &Current();
-    static SupervisorTrap &ForHart(uint64_t hartId);
-
-    void OnTrap();
+    /// Install stvec (direct mode) and clear sscratch; call before enabling IRQs.
     static void Init();
 
-    /** sscratch=0 while in S-mode; point at HartScratch before sret to U. */
-    static void ClearScratch();
-    static void ArmUserScratch(struct HartScratch &scratch);
+    /// C-level trap entry, called from s_trap_handler.
+    static void OnTrap();
 
-    static void SetTickHandler(void (*pHandler)() noexcept);
-    static void SetIRQHandler(uint16_t irq, void (*pHandler)() noexcept);
+    /// sscratch protocol: 0 while in S-mode, &HartScratch before sret to U-mode.
+    static void ArmUserScratch(HartScratch &scratch);
+
+    static void SetTickHandler(tickHandler_u pHandler);
+    static void SetIRQHandler(uint16_t irq, irqHandler_u pHandler);
+
+    /// Defer a reschedule to the next trap exit; safe to call from any handler.
+    static void SetReschedHook(reschedHook_u pHandler);
+    static void RequestResched();
 
     [[nodiscard]] static std::string_view ExceptionName(uint64_t eCode);
     [[nodiscard]] static std::string_view InterruptName(uint64_t eCode);
 
 private:
-    static void setupVector();
-    uint64_t handleInterrupt(csr::Manager &csr);
-    uint64_t handleException();
-    void handleExternal();
-    [[noreturn]] void panic(const char *pMsg);
+    static Context capture();
+    static void handleInterrupt(const Context &ctx);
+    static uint64_t handleException(const Context &ctx);
+    static void handleExternal(const Context &ctx);
+    [[noreturn]] static void panic(const Context &ctx, const char *pMsg);
 };
 
 } // namespace arch::trap

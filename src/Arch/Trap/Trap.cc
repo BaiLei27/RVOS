@@ -1,4 +1,6 @@
+#include <array>
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -12,23 +14,49 @@ extern "C" void s_trap_vector_base(void);
 
 namespace arch::trap {
 
-using dev::DEC;
-using dev::HEX;
-
 namespace {
 
-    constexpr uint32_t G_MAX_IRQ= 31U;
+    constexpr uint32_t G_MAX_IRQ  = 31U;
+    constexpr uint32_t G_MAX_HARTS= 8U;
 
-    void (*g_tickHandler)() noexcept= nullptr;
-    void (*g_irqHandlers[G_MAX_IRQ + 1U])() noexcept {};
+    /// Per-hart trap state; folded into one struct so new per-hart fields stay together.
+    struct HartTrapState {
+        bool reschedPending_ {}; // set by RequestResched, consumed at trap exit
+    };
+
+    tickHandler_u g_tickHandler {};
+    reschedHook_u g_reschedHook {};
+    std::array<irqHandler_u, G_MAX_IRQ + 1U> g_irqHandlers {};
+    std::array<HartTrapState, G_MAX_HARTS> g_hartState {};
 
     /// System console; board BindConsole() must run before traps print.
-    const dev::Console &Console()
+    const dev::Console &console()
     {
         return dev::Console::Instance();
     }
 
+    /// Hart index for per-hart state; out-of-range harts fold to slot 0.
+    size_t hartIndex(uint64_t hartId) noexcept
+    {
+        return hartId < G_MAX_HARTS ? hartId : 0U;
+    }
+
 } // namespace
+
+bool Context::IsInterrupt() const
+{
+    return 0U != (scause_ >> 63U);
+}
+
+bool Context::FromUser() const
+{
+    return 0U == (sstatus_ & static_cast<uint64_t>(csr::SStatus::SPP));
+}
+
+uint64_t Context::Code() const
+{
+    return scause_ & 0x7FFF'FFFF'FFFF'FFFFULL;
+}
 
 std::string_view SupervisorTrap::ExceptionName(uint64_t eCode)
 {
@@ -63,40 +91,23 @@ std::string_view SupervisorTrap::InterruptName(uint64_t eCode)
     }
 }
 
-SupervisorTrap &SupervisorTrap::Current()
+Context SupervisorTrap::capture()
 {
-    return ForHart(csr::Manager::CPUid());
+    auto &csr= csr::Manager::Instance();
+    return Context {
+        .scause_ = csr.ReadSCause(),
+        .sepc_   = csr.ReadSEpc(),
+        .stval_  = csr.ReadSTval(),
+        .sstatus_= csr.ReadSStatus(),
+        .hartId_ = csr.CPUid(), // NOLINT
+    };
 }
 
-SupervisorTrap &SupervisorTrap::ForHart(uint64_t hartId)
-{
-    static SupervisorTrap s_traps[G_MAX_HARTS] {};
-    return s_traps[hartId < G_MAX_HARTS ? hartId : 0];
-}
-
-void SupervisorTrap::SetTickHandler(void (*pHandler)() noexcept)
-{
-    g_tickHandler= pHandler;
-}
-
-void SupervisorTrap::SetIRQHandler(uint16_t irq, void (*pHandler)() noexcept)
-{
-    if(irq > G_MAX_IRQ) {
-        return;
-    }
-    g_irqHandlers[irq]= pHandler;
-}
-
-void SupervisorTrap::setupVector()
+void SupervisorTrap::Init()
 {
     auto &csr= csr::Manager::Instance();
     csr.WriteSTvec(std::bit_cast<uint64_t>(&s_trap_vector_base));
     csr.WriteSScratch(0); // S-mode: sscratch==0 (U-mode will ArmUserScratch)
-}
-
-void SupervisorTrap::ClearScratch()
-{
-    csr::Manager::Instance().WriteSScratch(0);
 }
 
 void SupervisorTrap::ArmUserScratch(HartScratch &scratch)
@@ -104,21 +115,44 @@ void SupervisorTrap::ArmUserScratch(HartScratch &scratch)
     csr::Manager::Instance().WriteSScratch(std::bit_cast<uint64_t>(&scratch));
 }
 
-[[noreturn]] void SupervisorTrap::panic(const char *pMsg)
+void SupervisorTrap::SetTickHandler(tickHandler_u pHandler)
 {
-    Console().Printk("RVOS++: PANIC hart[",
-                     DEC(HartId_),
+    g_tickHandler= pHandler;
+}
+
+void SupervisorTrap::SetIRQHandler(uint16_t irq, irqHandler_u pHandler)
+{
+    if(irq > G_MAX_IRQ) {
+        return;
+    }
+    g_irqHandlers[irq]= pHandler;
+}
+
+void SupervisorTrap::SetReschedHook(reschedHook_u pHandler)
+{
+    g_reschedHook= pHandler;
+}
+
+void SupervisorTrap::RequestResched()
+{
+    g_hartState[hartIndex(csr::Manager::CPUid())].reschedPending_= true;
+}
+
+[[noreturn]] void SupervisorTrap::panic(const Context &ctx, const char *pMsg)
+{
+    console().Printk("RVOS++: PANIC hart[",
+                     dev::DEC(ctx.hartId_),
                      "]: ",
                      pMsg,
                      " scause=",
-                     DEC(SCause_.code_),
+                     dev::DEC(ctx.Code()),
                      " (",
-                     ExceptionName(SCause_.code_),
+                     ExceptionName(ctx.Code()),
                      ")",
                      " sepc=",
-                     HEX(Epc_),
+                     dev::HEX(ctx.sepc_),
                      " stval=",
-                     HEX(STval_),
+                     dev::HEX(ctx.stval_),
                      '\n');
 
     for(;;) {
@@ -128,92 +162,79 @@ void SupervisorTrap::ArmUserScratch(HartScratch &scratch)
 
 void SupervisorTrap::OnTrap()
 {
-    auto &csr   = csr::Manager::Instance();
-    SCause_.raw_= csr.ReadSCause();
-    Epc_        = csr.ReadSEpc();
-    STval_      = csr.ReadSTval();
-    SStatus_    = csr.ReadSStatus();
-    HartId_     = csr::Manager::CPUid();
+    const Context CTX= capture(); // stack-local: a switch inside a handler keeps this frame intact
 
-    // Kernel traps arrive with SPP=S. U→S is routed via s_trap_from_user until
-    // a process TrapFrame path is wired; keep this guard for stray entries.
-    if(csr::Manager::IsFromUserMode(SStatus_)) {
-        panic("U-mode trap reached OnTrap without user frame path");
+    if(CTX.FromUser()) { // U->S arrives via s_trap_from_user until the process model exists
+        panic(CTX, "U-mode trap reached S-mode dispatch without a process frame");
     }
 
-    const uint64_t NEW_EPC= (0U != SCause_.interrupt_) ? handleInterrupt(csr) : handleException();
-    if(NEW_EPC != Epc_) {
-        csr.WriteSEpc(NEW_EPC);
+    uint64_t returnEpc= CTX.sepc_;
+    if(CTX.IsInterrupt()) {
+        handleInterrupt(CTX);
+    } else {
+        returnEpc= handleException(CTX);
     }
+
+    HartTrapState &hart= g_hartState[hartIndex(CTX.hartId_)];
+    if(hart.reschedPending_) { // honour a deferred reschedule after sepc is settled
+        hart.reschedPending_= false;
+        if(g_reschedHook) {
+            g_reschedHook(); // may switch away and back; CTX stays on this stack
+        }
+    }
+
+    // Another task may have trapped while this one was switched out, so sepc
+    // and sstatus must be restored from this frame before sret (xv6 kerneltrap).
+    auto &csr= csr::Manager::Instance();
+    csr.WriteSEpc(returnEpc);
+    csr.WriteSStatus(CTX.sstatus_);
 }
 
-void SupervisorTrap::Init()
+void SupervisorTrap::handleExternal(const Context &ctx)
 {
-    setupVector();
-}
+    auto &intc         = dts::board::ActiveIntc();
+    const uint32_t HART= ctx.hartId_;
 
-void SupervisorTrap::handleExternal()
-{
-    auto &intc= dts::board::ActiveIntc();
+    const uint32_t IRQ= intc.Claim(HART);
+    if(0U == IRQ) return;
 
-    const uint32_t IRQ= intc.Claim(HartId_);
-    if(0U == IRQ) {
-        return;
-    }
-
-    if(IRQ <= G_MAX_IRQ && nullptr != g_irqHandlers[IRQ]) {
+    if(IRQ <= G_MAX_IRQ && g_irqHandlers[IRQ]) {
         g_irqHandlers[IRQ]();
     } else {
-        Console().Printk("IRQ: unhandled ", intc.Name(), " irq=", DEC(IRQ), '\n');
+        console().Printk("IRQ: unhandled ", intc.Name(), " irq=", dev::DEC(IRQ), '\n'); // NOLINT
     }
 
-    intc.Complete(HartId_, IRQ);
+    intc.Complete(HART, IRQ);
 }
 
-uint64_t SupervisorTrap::handleInterrupt(csr::Manager &csr)
+void SupervisorTrap::handleInterrupt(const Context &ctx)
 {
-    switch(static_cast<InterruptCause>(SCause_.code_)) {
-    case InterruptCause::SUPERVISOR_SOFTWARE:
-        Console().Printk("IRQ: ", InterruptName(SCause_.code_), " hart=", DEC(HartId_), '\n');
-        break;
-
-    case InterruptCause::SUPERVISOR_TIMER: {
-        csr.SetStimecmpIntervalTicks();
-        if(nullptr != g_tickHandler) {
+    switch(static_cast<InterruptCause>(ctx.Code())) {
+    case InterruptCause::SUPERVISOR_SOFTWARE: console().Printk("IRQ: ", InterruptName(ctx.Code()), " hart=", dev::DEC(ctx.hartId_), '\n'); break;
+    case InterruptCause::SUPERVISOR_TIMER:    {
+        csr::Manager::Instance().SetStimecmpIntervalTicks();
+        if(g_tickHandler) {
             g_tickHandler();
         }
-        break;
+    } break;
+    case InterruptCause::SUPERVISOR_EXTERNAL: handleExternal(ctx); break;
+    case InterruptCause::COUNTER_OVERFLOW:    console().Printk("IRQ: ", InterruptName(ctx.Code()), " hart=", dev::DEC(ctx.hartId_), '\n'); break;
+    default:                                  console().Printk("IRQ: unknown cause=", dev::DEC(ctx.Code()), " hart=", dev::DEC(ctx.hartId_), '\n'); break;
     }
-
-    case InterruptCause::SUPERVISOR_EXTERNAL:
-        handleExternal();
-        break;
-
-    case InterruptCause::COUNTER_OVERFLOW:
-        Console().Printk("IRQ: ", InterruptName(SCause_.code_), " hart=", DEC(HartId_), '\n');
-        break;
-
-    default:
-        Console().Printk("IRQ: unknown cause=", DEC(SCause_.code_), " hart=", DEC(HartId_), '\n');
-        break;
-    }
-    return Epc_;
 }
 
-uint64_t SupervisorTrap::handleException()
+uint64_t SupervisorTrap::handleException(const Context &ctx)
 {
-    auto kind= static_cast<SyncException>(SCause_.code_);
-
-    switch(kind) {
-    case SyncException::BREAKPOINT:
-        Console().Printk("EXC: ", ExceptionName(SCause_.code_), " sepc=", HEX(Epc_), '\n');
-        return Epc_ + 4U;
-
+    switch(static_cast<SyncException>(ctx.Code())) {
+    case SyncException::BREAKPOINT: {
+        console().Printk("EXC: ", ExceptionName(ctx.Code()), " sepc=", dev::HEX(ctx.sepc_), '\n');
+        return ctx.sepc_ + 4U;
+    }
     case SyncException::ECALL_FROM_U_MODE:
-    case SyncException::ECALL_FROM_S_MODE:
-        Console().Printk("EXC: ", ExceptionName(SCause_.code_), " sepc=", HEX(Epc_), " stval=", HEX(STval_), '\n');
-        return Epc_ + 4U;
-
+    case SyncException::ECALL_FROM_S_MODE: {
+        console().Printk("EXC: ", ExceptionName(ctx.Code()), " sepc=", dev::HEX(ctx.sepc_), " stval=", dev::HEX(ctx.stval_), '\n');
+        return ctx.sepc_ + 4U;
+    }
     case SyncException::ILLEGAL_INST:
     case SyncException::INST_ADDR_MISALIGNED:
     case SyncException::INST_ACCESS_FAULT:
@@ -225,11 +246,8 @@ uint64_t SupervisorTrap::handleException()
     case SyncException::LOAD_PAGE_FAULT:
     case SyncException::STORE_PAGE_FAULT:
     case SyncException::SOFTWARE_CHECK:
-    case SyncException::HARDWARE_ERROR:
-        panic("fatal sync exception");
-
-    default:
-        panic("unknown sync exception");
+    case SyncException::HARDWARE_ERROR:        panic(ctx, "fatal sync exception");
+    default:                                   panic(ctx, "unknown sync exception");
     }
 }
 
@@ -237,13 +255,12 @@ uint64_t SupervisorTrap::handleException()
 
 extern "C" void s_trap_handler()
 {
-    arch::trap::SupervisorTrap::Current().OnTrap();
+    arch::trap::SupervisorTrap::OnTrap();
 }
 
 extern "C" void s_trap_from_user(arch::trap::HartScratch *pScratch)
 {
-    // Placeholder until U-mode processes exist: switch already done in asm.
-    (void)pScratch;
+    //(void)pScratch; // placeholder until U-mode processes exist: switch already done in asm
     dev::Console::Instance().Printk("RVOS++: PANIC: U-mode trap not implemented\n");
 
     for(;;) {

@@ -11,6 +11,16 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${incDir})
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Kernel.cc
     Init/init.cc
+
+    ${incBase}/Kernel/Sched/Task.hh
+    ${incBase}/Kernel/Sched/ReadyQueue.hh
+    ${incBase}/Kernel/Sched/Scheduler.hh
+    ${incBase}/Kernel/Sched/WaitQueue.hh
+    Sched/Task.cc
+    Sched/ReadyQueue.cc
+    Sched/Scheduler.cc
+    Sched/WaitQueue.cc
+    Sched/task_entry.S
 )
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
