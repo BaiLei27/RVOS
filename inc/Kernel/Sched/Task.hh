@@ -45,9 +45,9 @@ struct Task {
 /// Fixed TCB + stack pool. S_MAX_TASKS caps the thread count; each slot owns an S_STACK_BYTES stack.
 class TaskPool {
 public:
-    static constexpr uint32_t S_MAX_TASKS   = 16U;
-    static constexpr uint32_t S_STACK_BYTES = 4U * 1024U;
-    static constexpr uint32_t S_STACK_CANARY= 0xC0DEC0DEU;
+    static constexpr uint32_t S_MAX_TASKS   = 16;
+    static constexpr uint32_t S_STACK_BYTES = 4 * 1024;
+    static constexpr uint32_t S_STACK_CANARY= 0xC0DEC0DE;
 
 private:
     std::array<Task, S_MAX_TASKS> Tasks_ {};

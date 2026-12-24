@@ -1,6 +1,8 @@
 #include "MMIO/MMIO.hpp"
 #include "Drivers/Intc/Plic.hh"
 
+namespace drv {
+
 Plic::Plic(const dts::Node &node)
     : Base_(node.base_)
 {
@@ -88,3 +90,5 @@ void Plic::Complete(uint32_t hart, uint16_t irq)
 }
 
 uint32_t Plic::MaxIRQ() const { return MaxIRQ_; }
+
+} // namespace drv

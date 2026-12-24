@@ -1,6 +1,8 @@
 #include "Drivers/Intc/Clint.hh"
 #include "MMIO/MMIO.hpp"
 
+namespace drv {
+
 Clint::Clint(const dts::Node &node)
     : Base_(node.base_)
 {
@@ -57,3 +59,5 @@ void Clint::SetMsip(uint32_t hart, bool pending)
 {
     mmio::Write(msipAddr(hart), pending ? 1U : 0U);
 }
+
+} // namespace drv

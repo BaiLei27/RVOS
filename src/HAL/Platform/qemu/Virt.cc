@@ -10,11 +10,11 @@ namespace dts::board {
 namespace {
 
     /// Concrete IP stays in this TU; Board.hh only exposes Serial&.
-    NS16550A &uart0Impl()
+    drv::NS16550A &uart0Impl()
     {
-        static NS16550A s_uart { qemu::virt::G_NODES.BASE(qemu::virt::NodeId::UART0),
-                                 qemu::virt::G_NODES.IRQ(qemu::virt::NodeId::UART0),
-                                 qemu::virt::G_NODES.CLOCK(qemu::virt::NodeId::UART0) };
+        static drv::NS16550A s_uart { qemu::virt::G_NODES.BASE(qemu::virt::NodeId::UART0),
+                                      qemu::virt::G_NODES.IRQ(qemu::virt::NodeId::UART0),
+                                      qemu::virt::G_NODES.CLOCK(qemu::virt::NodeId::UART0) };
         return s_uart;
     }
 
@@ -25,43 +25,43 @@ std::span<const Node> Nodes()
     return qemu::virt::G_NODES.ALL();
 }
 
-Serial &Uart0()
+dev::Serial &Uart0()
 {
     return uart0Impl();
 }
 
-Plic &Plic0()
+drv::Plic &Plic0()
 {
-    static Plic s_plic { qemu::virt::G_NODES.GET(qemu::virt::NodeId::PLIC) };
+    static drv::Plic s_plic { qemu::virt::G_NODES.GET(qemu::virt::NodeId::PLIC) };
     return s_plic;
 }
 
-Aplic &Aplic0()
+drv::Aplic &Aplic0()
 {
-    static Aplic s_aplic { qemu::virt::G_NODES.GET(qemu::virt::NodeId::APLIC_S) };
+    static drv::Aplic s_aplic { qemu::virt::G_NODES.GET(qemu::virt::NodeId::APLIC_S) };
     return s_aplic;
 }
 
-Clint &Clint0()
+drv::Clint &Clint0()
 {
-    static Clint s_clint { qemu::virt::G_NODES.GET(qemu::virt::NodeId::CLINT) };
+    static drv::Clint s_clint { qemu::virt::G_NODES.GET(qemu::virt::NodeId::CLINT) };
     return s_clint;
 }
 
-Plic &ActiveIntc()
+drv::Plic &ActiveIntc()
 {
     return Plic0();
 }
 
 void BindIntc()
 {
-    (void)Clint0().Init(); // optional; Sstc path does not need CLINT
-    (void)Plic0().Init();
+    Clint0().Init(); // optional; Sstc path does not need CLINT
+    Plic0().Init();
 }
 
 int BindConsole()
 {
-    NS16550A &uart= uart0Impl();
+    drv::NS16550A &uart= uart0Impl();
     dev::Console::Instance().Bind(uart); // bind first: panics during Init still print
     return uart.Init();
 }

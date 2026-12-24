@@ -15,6 +15,8 @@
 
 #include "Platform/DevTrees.hh"
 
+namespace drv {
+
 class Plic {
 private:
     // Linux irq-sifive-plic.c / Zephyr intc_plic.c register map.
@@ -54,3 +56,5 @@ private:
     [[nodiscard]] uintptr_t thresholdAddr(uint32_t hart) const;
     [[nodiscard]] uintptr_t claimAddr(uint32_t hart) const;
 };
+
+} // namespace drv

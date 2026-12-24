@@ -21,10 +21,15 @@
 
 #include "Platform/DevTrees.hh"
 
+namespace dev {
 class Serial; // UART-class driver base (board picks the concrete IP).
-class Plic;   // External IRQ chips.
+} // namespace dev
+
+namespace drv {
+class Plic; // External IRQ chips.
 class Aplic;
 class Clint;
+} // namespace drv
 
 namespace dts::board {
 
@@ -32,13 +37,13 @@ namespace dts::board {
 [[nodiscard]] std::span<const Node> Nodes();
 
 /// Board device instances (lazy accessors; construct on first use).
-Serial &Uart0();
-Plic &Plic0();
-Aplic &Aplic0();
-Clint &Clint0();
+dev::Serial &Uart0();
+drv::Plic &Plic0();
+drv::Aplic &Aplic0();
+drv::Clint &Clint0();
 
 /// Board-selected external IRQ chip.
-Plic &ActiveIntc();
+drv::Plic &ActiveIntc();
 
 /// Init the board external IRQ chip(s).
 void BindIntc();

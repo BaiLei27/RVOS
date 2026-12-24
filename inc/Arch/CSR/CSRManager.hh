@@ -19,7 +19,7 @@
 
 #include "Util/ISingleton.hpp"
 
-namespace arch::csr {
+namespace csr {
 
 /// Unprivileged CSRs (U/S/M; counters need scounteren / mcounteren).
 enum class UReg : uint16_t {
@@ -272,4 +272,4 @@ void Manager::ClearBits(uint64_t mask)
     __asm__ volatile("csrrc zero, %0, %1" : : "i"(static_cast<uint16_t>(C)), "r"(mask) : "memory");
 }
 
-} // namespace arch::csr
+} // namespace csr

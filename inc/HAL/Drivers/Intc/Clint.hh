@@ -16,6 +16,8 @@
 
 #include "Platform/DevTrees.hh"
 
+namespace drv {
+
 class Clint {
 private:
     static constexpr uint32_t S_MSIP_BASE      = 0x0000U;
@@ -44,3 +46,5 @@ private:
     [[nodiscard]] uintptr_t mtimecmpAddr(uint32_t hart) const;
     [[nodiscard]] uintptr_t mtimeAddr() const;
 };
+
+} // namespace drv

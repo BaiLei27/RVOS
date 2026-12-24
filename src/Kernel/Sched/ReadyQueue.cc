@@ -6,12 +6,12 @@
 
 bool ReadyQueue::IsEmpty() const
 {
-    return 0U == Bitmap_;
+    return 0 == Bitmap_;
 }
 
 uint32_t ReadyQueue::HighestPriority() const
 {
-    return 0U == Bitmap_ ? S_PRIO_LEVELS : std::countr_zero(Bitmap_);
+    return 0 == Bitmap_ ? S_PRIO_LEVELS : std::countr_zero(Bitmap_);
 }
 
 void ReadyQueue::Push(Task &task)
@@ -30,7 +30,7 @@ void ReadyQueue::Push(Task &task)
 
 Task *ReadyQueue::PopHighest()
 {
-    if(0U == Bitmap_) return nullptr;
+    if(0 == Bitmap_) return nullptr;
 
     const uint32_t PRIO= std::countr_zero(Bitmap_); // lowest set bit wins: index 0 beats index 31
     Task *pTask        = Heads_[PRIO];

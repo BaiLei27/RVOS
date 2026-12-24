@@ -20,6 +20,8 @@
 #include <cstdint>
 #include <type_traits>
 
+namespace mmio {
+
 template <typename T>
 class PMMIO {
 private:
@@ -92,8 +94,6 @@ public:
     template <typename Self>
     auto *Addr(this Self &&s) { return &s.Val_; }
 };
-
-namespace mmio {
 
 template <typename T>
     requires std::is_unsigned_v<T>

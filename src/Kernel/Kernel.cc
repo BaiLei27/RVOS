@@ -61,18 +61,18 @@ int Kernel::Run()
     arch::trap::SupervisorTrap::Init();
 
     // Privilege path is compile-time (RVOS_BOOT_OPENSBI), not a runtime flag.
-    arch::csr::Manager::Instance().StartSupervisorMode(Kernel::supervisorMain);
+    csr::Manager::Instance().StartSupervisorMode(Kernel::supervisorMain);
 }
 
 [[noreturn]] void Kernel::supervisorMain()
 {
-    auto hart = arch::csr::Manager::CPUid();
+    auto hart = csr::Manager::CPUid();
     auto &intc= dts::board::ActiveIntc();
     intc.InitHart(hart);
     intc.Enable(hart, dts::board::Uart0().IRQ());
     dts::board::Uart0().EnableRxIRQ();
 
-    arch::csr::Manager::Instance().EnableInterrupts();
+    csr::Manager::Instance().EnableInterrupts();
     auto &cons= dev::Console::Instance();
     cons.Printk('\n', G_RVOS_BANNER, '\n');
     cons.Printk("RVOS++: UART RX IRQ via ", intc.Name(), "\n"); // NOLINT
