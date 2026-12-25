@@ -35,17 +35,8 @@ target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE
     ${specsFile}
 )
 
-# RVOS_BOOT_OPENSBI is defined in src/Arch (compile-time privilege path).
-set(bios "none")
-set(linkExtra "")
-
-if(RVOS_BOOT_OPENSBI)
-    set(bios "default")
-    target_sources(${CMAKE_PROJECT_NAME} PRIVATE ${bootPath}/os_start.S)
-
-    # OpenSBI occupies low DRAM; place the image after it.
-    list(APPEND linkExtra -nostartfiles -Wl,--defsym=__flash=0x80200000)
-endif()
+# Same boot contract as tests: entry, link address, and QEMU -bios.
+ApplyBoot(${CMAKE_PROJECT_NAME})
 
 target_link_options(${CMAKE_PROJECT_NAME} PRIVATE
     ${_64bitCommonOpts}
@@ -55,12 +46,11 @@ target_link_options(${CMAKE_PROJECT_NAME} PRIVATE
     # -nostartfiles
     # -nodefaultlibs
     -T ${linkerPath}/qemu-virt_rv.ld
-    ${linkExtra}
     -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_PROJECT_NAME}.map
 )
 
 SetupCodeChecks(${CMAKE_PROJECT_NAME})
-RunInQEMU(${CMAKE_PROJECT_NAME} ${bios})
+RunInQEMU(${CMAKE_PROJECT_NAME} BIOS ${RVOS_QEMU_BIOS})
 
 # GenerateASMFile(${CMAKE_PROJECT_NAME} "-dCS")
 GenerateASMFile(${CMAKE_PROJECT_NAME} "-dC")

@@ -3,9 +3,8 @@ set -euo pipefail
 
 # Global configuration (shared between both scripts)
 NPROC=1
-# Firmware: 'none' boots the kernel directly in M-mode; 'default' boots
-# QEMU's bundled OpenSBI and enters the kernel in S-mode at 0x80200000.
-QEMU_BIOS="${QEMU_BIOS:-default}"
+# Firmware: leave QEMU_BIOS unset to pick from the ELF entry.
+# 0x80200000 => OpenSBI payload (-bios default); otherwise -bios none.
 
 # Print usage information
 usage() {
@@ -16,7 +15,8 @@ Run the RISC-V kernel directly in QEMU (with semihosting)
 Example:
   $0 build/kernel.elf
   $0 build/kernel.elf -m 2G -smp 4
-  QEMU_BIOS=default $0 build/kernel.elf   # boot via OpenSBI (S-mode entry)
+  QEMU_BIOS=none $0 build/kernel.elf      # force M-mode boot
+  QEMU_BIOS=default $0 build/kernel.elf   # force OpenSBI (S-mode entry)
 EOF
     exit 1
 }
@@ -55,6 +55,17 @@ parse_args() {
     if ! command -v "$QEMU_BIN" &>/dev/null; then
         echo "Error: $QEMU_BIN not found. Install it via your package manager." >&2
         exit 1
+    fi
+
+    # Match the image layout produced by RVOS_BOOT_OPENSBI unless overridden.
+    if [[ -z "${QEMU_BIOS:-}" ]]; then
+        local entry
+        entry="$(readelf -h "$KERNEL" | awk -F: '/Entry point address:/ {gsub(/^[ \t]+/, "", $2); print $2}')"
+        if [[ "$entry" == "0x80200000" ]]; then
+            QEMU_BIOS="default"
+        else
+            QEMU_BIOS="none"
+        fi
     fi
 }
 

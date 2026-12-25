@@ -1,7 +1,7 @@
+#include "Util/Concepts/DevCep.hh"
 #include "Drivers/Serial/ns16550A.hh"
 #include "Platform/Board.hh"
 #include "Platform/qemu/Virt.hh"
-#include "Util/Concepts/DevCep.hh"
 #include "Checks.hpp"
 
 namespace {
