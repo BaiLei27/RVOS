@@ -1,6 +1,5 @@
 #include <print>
 #include <string_view>
-#include <array>
 
 #include "Trap/Trap.hh"
 #include "CSR/CSRManager.hh"
@@ -14,7 +13,7 @@ public:
     static void RunAll();
 
 private:
-    static constexpr uintptr_t G_FAULT_ADDRESS= 0x200U;
+    static constexpr uintptr_t G_FAULT_ADDRESS= 0x200;
 
     [[nodiscard]] static uint64_t readScause();
     [[nodiscard]] static uint64_t readSepc();
@@ -29,26 +28,28 @@ private:
     static void triggerIllegalInst();
     static void triggerBreakpoint();
     static void triggerEcall();
+    static void clearScause();
 
     struct Case {
         std::string_view label_;
         std::optional<SyncException> expect_;
         void (*trigger_)();
+        bool allowNoTrap_; // QEMU/OpenSBI may retire the insn without an S-mode trap.
     };
 
     static constexpr std::array<Case, 7> G_CASES {
         {
-         { .label_= "store access fault", .expect_= SyncException::STORE_AMO_FAULT, .trigger_= triggerStoreAccessFault },
-         { .label_= "load access fault", .expect_= SyncException::LOAD_ACCESS_FAULT, .trigger_= triggerLoadAccessFault },
-         { .label_= "store addr misaligned", .expect_= SyncException::STORE_ADDR_MISALIGNED, .trigger_= triggerStoreMisaligned },
-         { .label_= "load addr misaligned", .expect_= SyncException::LOAD_ADDR_MISALIGNED, .trigger_= triggerLoadMisaligned },
-         { .label_= "illegal instruction", .expect_= SyncException::ILLEGAL_INST, .trigger_= triggerIllegalInst },
-         { .label_= "breakpoint", .expect_= SyncException::BREAKPOINT, .trigger_= triggerBreakpoint },
-         { .label_= "ecall S-mode", .expect_= SyncException::ECALL_FROM_S_MODE, .trigger_= triggerEcall },
+         { .label_= "store access fault", .expect_= SyncException::STORE_AMO_FAULT, .trigger_= triggerStoreAccessFault, .allowNoTrap_= false },
+         { .label_= "load access fault", .expect_= SyncException::LOAD_ACCESS_FAULT, .trigger_= triggerLoadAccessFault, .allowNoTrap_= false },
+         { .label_= "store addr misaligned", .expect_= SyncException::STORE_ADDR_MISALIGNED, .trigger_= triggerStoreMisaligned, .allowNoTrap_= false },
+         { .label_= "load addr misaligned", .expect_= SyncException::LOAD_ADDR_MISALIGNED, .trigger_= triggerLoadMisaligned, .allowNoTrap_= false },
+         { .label_= "illegal instruction", .expect_= SyncException::ILLEGAL_INST, .trigger_= triggerIllegalInst, .allowNoTrap_= false },
+         { .label_= "breakpoint", .expect_= SyncException::BREAKPOINT, .trigger_= triggerBreakpoint, .allowNoTrap_= false },
+         { .label_= "ecall S-mode", .expect_= SyncException::ECALL_FROM_S_MODE, .trigger_= triggerEcall, .allowNoTrap_= true },
          }
     }; // note: constexpr requires all members to be literal types
 
-    static void runOne(const Case &tc);
+    [[nodiscard]] static bool runOne(const Case &tc);
 };
 
 void RunSyncTests();
@@ -84,6 +85,11 @@ bool SyncTrapTest::isInterrupt(uint64_t scause)
     return (scause >> 63) != 0;
 }
 
+void SyncTrapTest::clearScause()
+{
+    __asm__ volatile("csrw scause, zero");
+}
+
 void SyncTrapTest::triggerStoreAccessFault()
 {
     *reinterpret_cast<volatile int *>(G_FAULT_ADDRESS)= 100;
@@ -96,10 +102,11 @@ void SyncTrapTest::triggerLoadAccessFault()
 
 void SyncTrapTest::triggerStoreMisaligned()
 {
+    // QEMU virt completes unaligned sw/ld; AMOs still require natural alignment.
     alignas(8) static std::uint8_t s_buffer[16] {};
     __asm__ volatile(
         "addi t0, %0, 2\n"
-        "sw   zero, 0(t0)\n"
+        "amoswap.w zero, zero, (t0)\n"
         :
         : "r"(s_buffer)
         : "memory", "t0");
@@ -110,8 +117,8 @@ void SyncTrapTest::triggerLoadMisaligned()
     alignas(8) static std::uint8_t s_buffer[16] {};
     uint64_t tmp= 0;
     __asm__ volatile(
-        "addi t0, %0, 3\n"
-        "ld   %1, 0(t0)\n"
+        "addi t0, %0, 2\n"
+        "lr.w %1, (t0)\n"
         : "=r"(tmp)
         : "r"(s_buffer)
         : "memory", "t0");
@@ -132,8 +139,9 @@ void SyncTrapTest::triggerEcall()
     __asm__ volatile("ecall");
 }
 
-void SyncTrapTest::runOne(const Case &tc)
+bool SyncTrapTest::runOne(const Case &tc)
 {
+    clearScause();
     tc.trigger_();
 
     const uint64_t SCAUSE= readScause();
@@ -141,9 +149,18 @@ void SyncTrapTest::runOne(const Case &tc)
     const uint64_t SEPC  = readSepc();
     const uint64_t STVAL = readStval();
 
+    if(0 == SCAUSE) {
+        if(tc.allowNoTrap_) {
+            std::println("[{}] SKIP: platform retired the instruction without an S-mode trap", tc.label_);
+            return true;
+        }
+        std::println("[{}] FAIL: expected a synchronous trap", tc.label_);
+        return false;
+    }
+
     if(isInterrupt(SCAUSE)) {
         std::println("[{}] FAIL: interrupt scause=0x{:x}", tc.label_, SCAUSE);
-        return;
+        return false;
     }
 
     const bool OK= !tc.expect_.has_value()
@@ -163,20 +180,95 @@ void SyncTrapTest::runOne(const Case &tc)
                      expected,                                             // decimal integer
                      arch::trap::SupervisorTrap::ExceptionName(expected)); // string_view safe
     }
+    return OK;
 }
 
 void SyncTrapTest::RunAll()
 {
+    int failed= 0;
     for(int i= 0; const auto &e: G_CASES) {
         std::println("=== S-mode trap test (case {}) ===", i);
-        runOne(e);
+        if(!runOne(e)) {
+            ++failed;
+        }
         ++i;
     }
     // runOne(G_Cases[2]);
     std::println("=== done ===");
+    if(0 != failed) {
+        std::println("FAIL: TrapSync ({} cases)", failed);
+        std::exit(1);
+    }
+    std::println("PASS: TrapSync");
 }
 
 } // namespace arch::trap
+
+namespace {
+
+// Kernel handleException() panics on these faults. TrapSync only needs to skip
+// the insn and sret so the test can read scause; keep that policy in the test.
+extern "C" void trapSyncResume()
+{
+    auto &csrMgr       = csr::Manager::Instance();
+    const uint64_t EPC = csrMgr.ReadSEpc();
+    const uint16_t HALF= *reinterpret_cast<const volatile uint16_t *>(EPC);
+    csrMgr.WriteSEpc(EPC + ((0x3 == (HALF & 0x3)) ? 4 : 2));
+}
+
+extern "C" [[gnu::naked, gnu::aligned(4)]] void trapSyncVector()
+{
+    __asm__ volatile(
+        "addi    sp, sp, -256\n"
+        "sd      ra,  0(sp)\n"
+        "sd      gp,  16(sp)\n"
+        "sd      tp,  24(sp)\n"
+        "sd      t0,  32(sp)\n"
+        "sd      t1,  40(sp)\n"
+        "sd      t2,  48(sp)\n"
+        "sd      a0,  72(sp)\n"
+        "sd      a1,  80(sp)\n"
+        "sd      a2,  88(sp)\n"
+        "sd      a3,  96(sp)\n"
+        "sd      a4,  104(sp)\n"
+        "sd      a5,  112(sp)\n"
+        "sd      a6,  120(sp)\n"
+        "sd      a7,  128(sp)\n"
+        "sd      t3,  216(sp)\n"
+        "sd      t4,  224(sp)\n"
+        "sd      t5,  232(sp)\n"
+        "sd      t6,  240(sp)\n"
+        "call    trapSyncResume\n"
+        "ld      ra,  0(sp)\n"
+        "ld      gp,  16(sp)\n"
+        "ld      tp,  24(sp)\n"
+        "ld      t0,  32(sp)\n"
+        "ld      t1,  40(sp)\n"
+        "ld      t2,  48(sp)\n"
+        "ld      a0,  72(sp)\n"
+        "ld      a1,  80(sp)\n"
+        "ld      a2,  88(sp)\n"
+        "ld      a3,  96(sp)\n"
+        "ld      a4,  104(sp)\n"
+        "ld      a5,  112(sp)\n"
+        "ld      a6,  120(sp)\n"
+        "ld      a7,  128(sp)\n"
+        "ld      t3,  216(sp)\n"
+        "ld      t4,  224(sp)\n"
+        "ld      t5,  232(sp)\n"
+        "ld      t6,  240(sp)\n"
+        "addi    sp, sp, 256\n"
+        "sret\n");
+}
+
+void installTrapSyncVector()
+{
+    auto &csrMgr= csr::Manager::Instance();
+    csrMgr.WriteSScratch(0);
+    csrMgr.WriteSTvec(std::bit_cast<uint64_t>(&trapSyncVector));
+}
+
+} // namespace
 
 int main()
 {
@@ -184,16 +276,16 @@ int main()
 
     csr::Manager::Instance().StartSupervisorMode([] {
         if(csr::Manager::CPUid() == 0) {
-            trap::SupervisorTrap::Init();
+            installTrapSyncVector();
             std::println("Hello, RVOS SupervisorTrap");
-            trap::SyncTrapTest::RunAll();
-            trap::g_started= 1;
-        } else {
-            while(trap::g_started == 0)
-                ;
-            trap::SupervisorTrap::Init();
-            std::println("hart {} starting...", arch::csr::Manager::CPUid());
+            arch::trap::SyncTrapTest::RunAll();
+            arch::trap::g_started= 1;
+            std::exit(0); // RunAll() exits non-zero on failure.
         }
+        while(arch::trap::g_started == 0)
+            ;
+        installTrapSyncVector();
+        std::println("hart {} starting...", csr::Manager::CPUid());
     });
     return 0;
 }

@@ -17,6 +17,28 @@ set(linkerPath ${CMAKE_CURRENT_LIST_DIR}/Linker CACHE PATH "Linker script direct
 # privilege boot path is selected at configure time, not via a runtime flag.
 option(RVOS_BOOT_OPENSBI "Boot via OpenSBI (-bios default, S-mode entry)" OFF)
 
+# Shared by the kernel and tests so one configure produces one boot contract.
+# CACHE INTERNAL: subdirectory set() would otherwise stay invisible to siblings.
+set(RVOS_QEMU_BIOS "none" CACHE INTERNAL "QEMU -bios matching RVOS_BOOT_OPENSBI")
+if(RVOS_BOOT_OPENSBI)
+    set(RVOS_QEMU_BIOS "default" CACHE INTERNAL "QEMU -bios matching RVOS_BOOT_OPENSBI")
+endif()
+
+# Apply the configure-time boot path to a kernel or test executable.
+# OpenSBI: os_start.S, no picolibc crt0, payload at 0x80200000.
+# -bios none: keep picolibc crt0 at 0x80000000.
+function(ApplyBoot target)
+    if(NOT RVOS_BOOT_OPENSBI)
+        return()
+    endif()
+
+    target_sources(${target} PRIVATE ${bootPath}/os_start.S)
+    target_link_options(${target} PRIVATE
+        -nostartfiles
+        -Wl,--defsym=__flash=0x80200000
+    )
+endfunction()
+
 add_library(${module} STATIC
     ${incBase}/Arch/Ctx/SchedContext.hh
     Ctx/switch.S

@@ -35,11 +35,11 @@ function(RiscvDetectMultilib outRv32 outRv64)
 endfunction()
 
 # AddRISCVTst(<target>
-#   SOURCES <files...>
-#   [MARCH rv64gc] [ABI lp64] [CMODEL medany]
-#   [LINK_LIBS <libs...>]
-#   [INCLUDE_DIRS <dirs...>]
-#   [SEMHOST ON|OFF]         # default ON for picolibc-style tests
+# SOURCES <files...>
+# [MARCH rv64gc] [ABI lp64] [CMODEL medany]
+# [LINK_LIBS <libs...>]
+# [INCLUDE_DIRS <dirs...>]
+# [SEMHOST ON|OFF]         # default ON for picolibc-style tests
 # )
 function(AddRISCVTst target)
     set(options)
@@ -68,6 +68,15 @@ function(AddRISCVTst target)
     endif()
 
     add_executable(${target} ${ARG_SOURCES})
+
+    # RV32 smoke tests stay on the picolibc/-bios none path.
+    set(_qemuBios "${RVOS_QEMU_BIOS}")
+
+    if(ARG_MARCH MATCHES "rv32")
+        set(_qemuBios "none")
+    else()
+        ApplyBoot(${target})
+    endif()
 
     if(ClangFormat_FOUND)
         FormatCode(${target})
@@ -108,12 +117,12 @@ function(AddRISCVTst target)
     endif()
 
     GenerateASMFile(${target} "-dCS")
-    RunInQEMU(${target})
+    RunInQEMU(${target} BIOS ${_qemuBios})
 
-    add_test(
-        NAME ${target}
-        COMMAND ${CMAKE_SOURCE_DIR}/scripts/shell/qemu_run.sh
-                $<TARGET_FILE:${target}>
+    add_test(NAME ${target}
+        COMMAND ${CMAKE_COMMAND} -E env QEMU_BIOS=${_qemuBios}
+        ${CMAKE_SOURCE_DIR}/scripts/shell/qemu_run.sh
+        $<TARGET_FILE:${target}>
     )
     set_tests_properties(${target} PROPERTIES TIMEOUT 60 LABELS "qemu")
 endfunction()
