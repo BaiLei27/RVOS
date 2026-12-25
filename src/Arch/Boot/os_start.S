@@ -7,11 +7,18 @@
  *
  * -bios none uses picolibc crt0 instead (separate build, RVOS_BOOT_OPENSBI=OFF).
  */
+ /* DTB from OpenSBI a1. Defined here so tests can link os_start.S without Arch. */
+.section .data
+.align 3
+.global g_bootDTB
+.type g_bootDTB, @object
+g_bootDTB:
+    .dword 0
+.size g_bootDTB, 8
+
 .section .text.init.enter, "ax"
 .global _start
 .type _start, @function
-
-.extern g_bootDtb
 
 _start:
     /* Mask S-mode interrupts until the kernel enables them. */
@@ -76,7 +83,7 @@ _start:
 
 6:
     /* Stash DTB pointer only (boot payload, not a privilege-mode flag). */
-    la t0, g_bootDtb
+    la t0, g_bootDTB
     sd s1, 0(t0)
 
     call __libc_init_array

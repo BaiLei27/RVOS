@@ -1,3 +1,4 @@
+#include "Util/Concepts/DevCep.hh"
 #include "Drivers/Serial/ns16550A.hh"
 #include "Platform/Board.hh"
 #include "Platform/qemu/Virt.hh"
@@ -5,7 +6,7 @@
 
 namespace {
 
-NS16550A &g_uart0 = static_cast<NS16550A &>(dts::board::Uart0()); // Board UART instance.
+drv::NS16550A &g_uart0= static_cast<drv::NS16550A &>(dts::board::Uart0()); // Board UART instance.
 
 [[nodiscard]] volatile uint8_t *uartMMIO()
 {
@@ -19,7 +20,7 @@ void testInit(tst::Checks &chk)
 
 void testName(tst::Checks &chk)
 {
-    chk.Check(NS16550A::Name() == "uart0", "Name");
+    chk.Check(drv::NS16550A::Name() == "uart0", "Name");
 }
 
 void testIRQ(tst::Checks &chk)
@@ -109,7 +110,7 @@ void testDeinitReinit(tst::Checks &chk)
 
 } // namespace
 
-static_assert(cep::SerialDevice<NS16550A>);
+static_assert(cep::SerialDevice<drv::NS16550A>);
 
 int main()
 {
