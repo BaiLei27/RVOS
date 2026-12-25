@@ -1,107 +1,113 @@
 
 # [INST]
 
-## 设计概览
+> Current status summary (updated 2026-12-24) — subproject `subprj/inst` (RVINST v0.9.3)
+>
+> **Done**
+> * ISA/Regs: `InstFormat` (R/I/S/B/U/J/C/R4), `InstLayout` bitfield union (32-bit R/R4/A/FP/I/S/B/U/J + RVC CR/CI/CSS/CIW/CL/CS/CA/CB/CJ), field tables (`GetInstFields` / `RShape` / `CShape` / `IImmShape`), `OpcMap`, integer/FP register maps + unprivileged CSR table
+> * Instruction tables: per-type `G_INST_TABLE` (`InstInfo{name_, XLEN_, keyID_, opcode_}`) with unified `PACK_KEY(payload, opc)`; RV32I/RV64I/RV128I + M/A/F/D/Q + C (RV32C/RV64C) + Zicsr/Zifencei + R4 FMAs
+> * Decoder/Encoder: `Instruction` (binary/assembly ctors), `InstTypeFactory::CreateType`, `BiLookupTable` bidirectional key lookup, `IBaseInstType::Parse()` / `Assembly()`, `util::InputParse` (input classification, `ParseInt` with dec/hex/bin/octal + sign, `ParseMemOperand` `imm(reg)`), `util::Error` / `Expected_u`
+> * Output: `OutputFormatter` (plain/colored/JSON), field table + bit-field diagram, `InstFormatView` bit labels, ABI/arch register names, per-instruction manual link
+> * CLI: `decode` / `encode` / `repl` / `file` / `reg` / `list`, `--abi` / `--json` / `--save-history`, `LineEditor`, `InputHistoryMgr` persistence
+> * GUI (GTKMM4): `RISCVInstWindow`, `InstFormatUI` (binary field / asm mnemonic widgets, hover highlight), `FileLoader`, `SettingsPanel`, `InstListPanel` (`InstCatalog`), `AboutWindow`
+> * Build: shared `libRVINST_backend`, CLI + GUI frontends, `Logger` + `cmake` submodules, LTO, `fmt`/`tidy` targets, configure-time version/commit header
+> * Tests: CTest `insts_suite` (605 CLI vectors in `tests/inst_sets.txt`: 511 impl + 94 todo), `file_io_suite`, `input_history_suite`
+>
+> **Not done**
+> * Zfh / Zawrs / Zihintntl (listed as todo vectors), ELF/hex-dump disassembly, data-only plugin mechanism, direct Core unit tests, error-path coverage
+>
+> See `subprj/inst/README.md` for build, CLI and GUI usage.
 
-* ISA 表 / 元数据（opcode/funct/funct3/… + 指令格式定义）
-* Decoder（binary → structured representation → assembly）
-* Encoder（assembly → structured representation → binary）
-* 格式／语法解析器（Parser for assembly, tokenizer）
-* 输出／打印／格式化 — 把结构化 representation 变成可读的 assembly 或者 hex/bin
-* 测试 / 验证 / 回归测试框架 “自定义扩展 / 插件” 支持，以便日后扩展新的 opcode/extension。
-* 参考 [rvcodec]
 ---
 
 ### 0. 项目初始化／基础设施
 
-* [ ] 定义代码结构，大致目录
-    + `isa/` — ISA 描述（opcode tables, definitions）
-    + `core/` — decoder/encoder 引擎逻辑
-    + `parser/` — assembly 文本解析、tokenizing
-    + `util/` — 通用工具 （bitfield ops, error handling, string formatting）
-    + `tests/` — 单元测试与回归测试
+* [x] 定义代码结构，大致目录 — 实际为 `inc/` + `src/` 分层的 `Core` / `Cli` / `Gui` / `ISA` / `Util`，`tests/` 回归测试，`Logger` 与 `cmake` 作为 git submodule
+
 ---
 
 ### 1. ISA 描述 / 元数据模块
 
-* [ ] 定义一种数据结构，用于描述一种指令格式（R-type, I-type, S-type, B-type, U-type, J-type, 还有 compressed C-type 如果将来支持）
-* [ ] 定义一种数据结构，用于描述每条指令的 opcode/funct3/funct7/funct2/etc，以及它所属的格式、操作数类型（rd, rs1, rs2, imm, …）
-* [ ] 准备一个“指令表”（instruction table / opcode database）：把 base ISA（例如 RV32I）里所有 instruction 的元数据写入。
-* [ ] （可选）支持扩展 ISA：定义机制容易添加新的 instruction（例如 M, A, F, D, C, custom）
+* [x] 定义一种数据结构，用于描述一种指令格式（R-type, I-type, S-type, B-type, U-type, J-type, 还有 compressed C-type 如果将来支持） (`InstFormat`, `InstLayout` union, `RShape`/`CShape`/`IImmShape`, `GetInstFields`/`GetRInstFields`/`GetCInstFields`/`GetIInstFields`)
+* [x] 定义一种数据结构，用于描述每条指令的 opcode/funct3/funct7/funct2/etc，以及它所属的格式、操作数类型（rd, rs1, rs2, imm, …） (`InstInfo` + `PACK_KEY`，按格式分表 `RType`/`R4Type`/`IType`/`SType`/`BType`/`UType`/`JType`/`CType::G_INST_TABLE`，`InstFormatView` 维护操作数/字段标签)
+* [x] 准备一个“指令表”（instruction table / opcode database）：把 base ISA（例如 RV32I）里所有 instruction 的元数据写入 (RV32I/RV64I/RV128I 覆盖 R/I/S/B/U/J 表)
+* [x] （可选）支持扩展 ISA：定义机制容易添加新的 instruction（例如 M, A, F, D, C, custom） (M/A/F/D/Q/C/Zicsr/Zifencei + R4 已加入；`InstTypeFactory` 按 opcode 分派格式)
 
 ---
 
 ### 2. Binary → Decode → Internal Representation（Decoder）模块
 
-* [ ] 定义一个 Internal Representation（IR）结构 — 包含： mnemonic（名称）、operand fields（rd, rs1, rs2, imm, …）、ISA variant／extension、原始 binary / bit-fields 信息
-* [ ] 实现 bit-field 提取工具（mask + shift + sign-extend immediate）
-* [ ] 根据 instruction table，实现 decode flow：从原始 32-bit（或 16-bit for compressed） binary → 确定 opcode → 匹配对应 entry → 提取 fields → 填充 IR
-* [ ] 对于无法 decode 的 binary，返回 “invalid / unknown / unsupported” 状态
+* [x] 定义一个 Internal Representation（IR）结构 — 包含： mnemonic（名称）、operand fields（rd, rs1, rs2, imm, …）、ISA variant／extension、原始 binary / bit-fields 信息 (`Instruction` + `IBaseInstType` 子类：`InstAssembly_`, `InstBitsField_`, `Layout_`, `XLEN_`, `Key_`, `Name()`, `Manual()`)
+* [x] 实现 bit-field 提取工具（mask + shift + sign-extend immediate） (`InstLayout` bitfield 视图 + `SetBitsField`；immediate 拼接在各 `*Type::Parse()/Assembly()` 内完成)
+* [x] 根据 instruction table，实现 decode flow：从原始 32-bit（或 16-bit for compressed） binary → 确定 opcode → 匹配对应 entry → 提取 fields → 填充 IR (`Instruction(uint32_t)` → `InstTypeFactory::CreateType` → `BiLookupTable` 键查找 → `Parse()`/`Decode()`)
+* [x] 对于无法 decode 的 binary，返回 “invalid / unknown / unsupported” 状态 (`util::Expected_u` + `Error`，未知编码落到 `unimp` / `InstFormat::UNKNOWN`)
 
 ---
 
 ### 3. Assembly Parser + Encoder 模块
 
-* [ ] 实现一个简单 assembly parser（tokenizer + parser）：识别 mnemonic、寄存器名（x0, x1... 或 ABI 名称）、立即数（decimal / hex / signed / unsigned）、逗号／括号等分隔符
-* [ ] 将 parsed assembly 转换为同样的 Internal Representation（IR）结构 — 验证 operand 数量、operand 类型是否与 instruction definition 匹配
-* [ ] 从 IR 生成 binary — 对 fields 进行 encode：rd／rs1／rs2 → bit-positions, immediate → proper sign-extend + encoding, funct3/funct7/opcode bits → 写入。
-* [ ] 对于不合法／不支持的 assembly，报错
+* [x] 实现一个简单 assembly parser（tokenizer + parser）：识别 mnemonic、寄存器名（x0, x1... 或 ABI 名称）、立即数（decimal / hex / signed / unsigned）、逗号／括号等分隔符 (`util::InputParse`: `ClassifyInstInput`, `ParseInt`, `ParseMemOperand`, `TrimAsciiWs`; 各 `*Type::Parse()` 解析操作数)
+* [x] 将 parsed assembly 转换为同样的 Internal Representation（IR）结构 — 验证 operand 数量、operand 类型是否与 instruction definition 匹配 (`IBaseInstType` + `InstAssembly_`/`InstBitsField_`)
+* [x] 从 IR 生成 binary — 对 fields 进行 encode：rd／rs1／rs2 → bit-positions, immediate → proper sign-extend + encoding, funct3/funct7/opcode bits → 写入 (`IBaseInstType::Assembly()` 返回 `InstLayout`，`operator uint32_t()`)
+* [x] 对于不合法／不支持的 assembly，报错 (`util::Error` / `Expected_u`，CLI 输出错误并返回非零)
 
 ---
 
 ### 4. 输出 / 格式化 / 用户接口
 
-* [ ] 为 IR → assembly（string）的 “pretty-print” 函数，以标准 RISC-V 汇编格式输出
-* [ ] 为 binary → hex / binary 字符串的输出函数（例如 `0x...`, `0b...`）
-* [ ] 提供命令行接口（CLI） — 支持：给定 hex/bin → 输出 assembly；给定 assembly → 输出 hex/bin；批量处理文件／stdin／stdout
-* [ ] （可选）提供库接口（API）：使得 decoder/encoder 能被别的程序调用
+* [x] 为 IR → assembly（string）的 “pretty-print” 函数，以标准 RISC-V 汇编格式输出 (`Disassembly_` / `operator std::string()`，`OutputFormatter`)
+* [x] 为 binary → hex / binary 字符串的输出函数（例如 `0x...`, `0b...`） (`Instruction::HexStr()` / `BinStr()`, `std::bitset<32>`)
+* [x] 提供命令行接口（CLI） — 支持：给定 hex/bin → 输出 assembly；给定 assembly → 输出 hex/bin；批量处理文件／stdin／stdout (`cli::CliApp` / `Commands`: `decode`/`encode`/`repl`/`file`/`reg`/`list`，`--abi`/`--json`/`--save-history`；`file` 为逐行文本，非 ELF/二进制流)
+* [x] （可选）提供库接口（API）：使得 decoder/encoder 能被别的程序调用 (共享库 `libRVINST_backend`，CLI 与 GUI 均链接)
 
 ---
 
 ### 5. 测试 / 验证 / 回归
 
-* [ ] 编写单元测试：对每种 format（R/I/S/B/U/J）都至少一个 instruction，测试 decode → encode → decode round-trip 是否一致
-* [ ] 测试边缘情况：immediate 最大／最小值、负立即数、寄存器边界（x0, x31）、非法 binary／非法 assembly／unsupported instruction → 是否正确报错／处理
+* [x] 编写单元测试：对每种 format（R/I/S/B/U/J）都至少一个 instruction，测试 decode → encode → decode round-trip 是否一致 (`insts_suite` 驱动 CLI 跑 `tests/inst_sets.txt`，含 R/I/S/B/U/J/C/R4 的 decode 与 encode 双向向量；无独立 Core 单元测试可执行文件)
+* [ ] 测试边缘情况：immediate 最大／最小值、负立即数、寄存器边界（x0, x31）、非法 binary／非法 assembly／unsupported instruction → 是否正确报错／处理 (向量表已散布边界立即数；非法输入与错误路径尚未覆盖)
 * [ ] （可选）使用已知的 RISC-V 测试用例／指令集测试集（如果有的话）做系统测试
 
 ---
 
 ### 6. 扩展功能（可选 / 后期）
 
-* [ ] 支持压缩指令集（C-extension，16-bit instructions）
-* [ ] 支持更多 ISA 扩展（M, A, F, D, custom） — 需要扩充 instruction table / metadata
-* [ ] 支持 batch-mode / file-mode：读入一个二进制流／ELF／hex dump，输出 disassembly listing
-* [ ] 支持带注释的输出／格式化（例如 immediate 的十进制 + hex，寄存器用 ABI 名称 + x-name 双写）
-* [ ] 支持自定义／插件机制 —— 用户自己添加新 opcode / custom extension 时，只需给表 + metadata，无需改 core decode/encode 逻辑
-* [ ] 性能优化 —— 若需要高速 decode（比如作为仿真／JIT 前端）
+* [x] 支持压缩指令集（C-extension，16-bit instructions） (RV32C/RV64C，`CType` + 9 种 `CShape`)
+* [x] 支持更多 ISA 扩展（M, A, F, D, custom） — 需要扩充 instruction table / metadata (M/A/F/D/Q/Zicsr/Zifencei/R4 已完成；Zfh、Zawrs、Zihintntl 仍为 `todo` 向量)
+* [ ] 支持 batch-mode / file-mode：读入一个二进制流／ELF／hex dump，输出 disassembly listing (仅支持 `file <path>` 逐行文本)
+* [x] 支持带注释的输出／格式化（例如 immediate 的十进制 + hex，寄存器用 ABI 名称 + x-name 双写） (`--abi`/GUI 设置切换 ABI 名，字段表含 detail，`--json` 结构化输出，manual 链接)
+* [ ] 支持自定义／插件机制 —— 用户自己添加新 opcode / custom extension 时，只需给表 + metadata，无需改 core decode/encode 逻辑 (新增格式仍需改 `InstTypeFactory` 与 `InstFormat`/`InstLayout`)
+* [x] 性能优化 —— 若需要高速 decode（比如作为仿真／JIT 前端） (已做：`std::flat_map` 排序查表、`makeLookupTable` 自包含、削减 `InstCatalog` 分配)
 
 ---
 
 
 ### 关键设计
 
-* RISC-V 指令 encoding 非常多样（不同格式, immediate 各种拼接／sign-extend, compressed instructions 16-bit + 32-bit 混合） — 初期建议只支持 RV32I 32-bit 基本指令，以降低复杂性。
-* assembly parser 的鲁棒性 — 注册名字 (x0/x1… / ABI 名称) + 空格 / 分隔符 /立即数格式多样，需要做好 error handling。
-* immediate 的 sign-extend／bit-field抽取／拼装 — 容易出错，建议封装为 utility 函数。
-* 从元数据 (instruction table) 到 code 的 mapping 要设计得灵活，使扩展容易。
+* RISC-V 指令 encoding 非常多样（不同格式, immediate 各种拼接／sign-extend, compressed instructions 16-bit + 32-bit 混合） — 现状已超出“仅 RV32I 32-bit”：同时支持 RV32/64/128I、M/A/F/D/Q、C（16-bit）与 R4。
+* assembly parser 的鲁棒性 — 注册名字 (x0/x1… / ABI 名称) + 空格 / 分隔符 /立即数格式多样，需要做好 error handling (`util::InputParse` 的 `ClassifyInstInput` 自动识别 hex/binary/assembly，`ParseInt` 支持 dec/hex/bin/octal 与符号，`Expected_u` 统一报错)。
+* immediate 的 sign-extend／bit-field抽取／拼装 — 容易出错，建议封装为 utility 函数 (`InstLayout` union 负责位域视图，各 `*Type` 的 `Parse()`/`Assembly()` 负责拼接与符号扩展)。
+* 从元数据 (instruction table) 到 code 的 mapping 要设计得灵活，使扩展容易 (每格式独立 `G_INST_TABLE` + `PACK_KEY` 统一键，`BiLookupTable` 支持 name↔key 双向查找；新格式需新增 `InstFormat`/`InstLayout` 成员与工厂分派)。
 
 ---
 
-# [RVOS]
+# [RVOS++]
 
-> Current status summary (updated 2026-12-21)
+> Current status summary (updated 2026-12-24)
 >
 > **Done**
 > * Boot: picolibc link/startup (text/data/bss/stack/heap) + UART early print
-> * S-mode Trap: direct-mode stvec entry (`trap_entry.S`), dispatch (exception/interrupt), `SetTickHandler()` / `SetIRQHandler()` hooks, per-hart instance pool, U-mode sscratch frame layout
-> * Interrupt/Timer: SSTC `stimecmp` timer + `sstatus/sie` interrupt toggles (`CSRManager`), typed CSR enums + single-instruction templates
+> * S-mode Trap: direct-mode stvec entry (`trap_entry.S`), dispatch (exception/interrupt), `SetTickHandler()` / `SetIRQHandler()` hooks, stack-local trap context, per-hart reschedule flag, U-mode sscratch frame layout
+> * Interrupt/Timer: SSTC `stimecmp` timer + `sstatus/sie` interrupt toggles (`CSRManager`), typed CSR enums + single-instruction templates, nestable interrupt save/restore critical section
 > * HAL/Interrupt: PLIC / APLIC / CLINT drivers, device-tree node tables (`DevTrees`/`NodeTable`), board contract (`Board.hh`), compile-time board selection (`-DRVOS_BOARD`)
 > * HAL/Console: `dev::Console` singleton over a type-erased `Handle` backend, `LineDiscipline` (backspace/kill-line), variadic `Printk` with `HEX`/`DEC`
 > * HAL/Serial: NS16550A UART driver (polled + interrupt-driven RX/TX with soft FIFO), MMIO register wrapper, deducing-this `Char`/`Serial` bases, `util::CircBuffer`, `util::ISingleton`
-> * Build: `fmt`/`tidy` code-check targets cover HAL/Arch/Kernel and test targets
+> * Kernel/Sched: kernel-thread scheduler (priority preemptive, same-priority round-robin, cooperative tasks), static TCB + stack pool with canary, O(1) ready queue bitmap, wait queues, tick-driven sleep/wake, deferred reschedule at trap exit, context switch (`switch.S`, `task_entry.S`)
+> * Build: `fmt`/`tidy` code-check targets cover HAL/Arch/Kernel and test targets; unified boot contract (`RVOS_BOOT_OPENSBI`) shared by kernel and tests
+> * Tests: picolibc smoke, UART, trap sync, scheduler regression/load suites
 >
 > **Not started**
-> * Memory management, task/context switching, multitasking & scheduler, synchronization primitives (lock/semaphore/queue), soft timers, syscalls, U-mode processes
+> * Memory management (heap/allocator, MMU/paging), synchronization primitives (lock/semaphore/mutex), soft timers, syscalls, U-mode processes, SMP
 >
 > See `docs/Development.md` for feature and interface details.
 
@@ -124,7 +130,7 @@
 
 ### 1.3 Boot 阶段自检
 
-* [ ] Stack overflow detection (optional)
+* [x] Stack overflow detection for task stacks (`TaskPool` canary 0xC0DEC0DE; kernel stack still unprotected)
 * [ ] Kernel log system init (currently prints directly via UART; `subprj/inst/Logger` is a separate GUI subproject)
 
 ---
@@ -137,8 +143,8 @@
 
 ## 2.1 静态内存
 
-* [ ] 管理全局 TCB / 内核对象的静态内存池
-* [ ] 内核栈分配器（每任务一个独立栈）
+* [x] 管理全局 TCB / 内核对象的静态内存池 (`TaskPool`: 16 static slots)
+* [x] 内核栈分配器（每任务一个独立栈, 4KB per task in `TaskPool`）
 
 ### 2.2 动态内存（heap）
 
@@ -163,21 +169,21 @@
 
 ### 3.1 Task Context 定义
 
-* [ ] 保存寄存器：ra、sp、gp、tp、t0-t6、s0-s11、a0-a7
-* [ ] 定义 context_t 结构体
-* [ ] 任务启动初始上下文构造器（stack frame）
+* [x] 保存寄存器：ra、sp、gp、tp、t0-t6、s0-s11、a0-a7 (`sched::Context` saves callee-saved ra/sp/s0-s11; caller-saved are held by the trap frame)
+* [x] 定义 context_t 结构体 (`sched::Context`, 112 bytes)
+* [x] 任务启动初始上下文构造器（stack frame） (`TaskPool` seeding + `task_trampoline` in `task_entry.S`)
 
 ### 3.2 上下文切换实现
 
-* [ ] 编写 `context_switch(old_sp, new_sp)` 汇编
-* [ ] 保存/恢复所有 callee-saved（ABI 保证）
-* [ ] 切换栈指针
-* [ ] 从新任务的 epc 继续执行
+* [x] 编写 `context_switch(old_sp, new_sp)` 汇编 (`arch_ctx_switch` in `src/Arch/Ctx/switch.S`)
+* [x] 保存/恢复所有 callee-saved（ABI 保证）
+* [x] 切换栈指针
+* [x] 从新任务的 epc 继续执行 (fresh tasks resume at `task_trampoline`)
 
 ### 3.3 Soft-trigger 机制
 
-* [ ] 添加 `pend_schedule()` 函数
-* [ ] 在 trap 中触发上下文切换（软件中断）
+* [x] 添加 `pend_schedule()` 函数 (`RequestResched()` sets per-hart `reschedPending_`)
+* [x] 在 trap 中触发上下文切换（软件中断） (`ReschedHook` invoked at trap exit)
 
 ---
 
@@ -187,21 +193,21 @@
 
 ### 4.1 TCB（Task Control Block）
 
-* [ ] sp、priority、state、tick、链表节点
-* [ ] Task entry + 参数处理
+* [x] sp、priority、state、tick、链表节点 (`sched::Task`)
+* [x] Task entry + 参数处理 (`task_trampoline` → `task_on_return`)
 
 ### 4.2 任务创建与管理 API
 
-* [ ] `task_create()`
-* [ ] `task_delete()`
-* [ ] `task_yield()`
-* [ ] `task_sleep(ticks)`
+* [x] `task_create()` (`Scheduler::Create`)
+* [x] `task_delete()` (`Task::Exit` + reap from idle loop)
+* [x] `task_yield()` (`Scheduler::Yield` / `Sleep(0)`)
+* [x] `task_sleep(ticks)` (`Scheduler::Sleep` / `OnTick` wake)
 * [ ] `task_suspend()/resume()`
 
 ### 4.3 Ready/Delay 队列
 
-* [ ] 多优先级就绪队列（bitmap）
-* [ ] 延时队列（按 tick 递减）
+* [x] 多优先级就绪队列（bitmap） (`ReadyQueue`: 32 levels + bitmap, O(1))
+* [x] 延时队列（按 tick 递减） (implemented as `wakeTick_` scan in `Scheduler::OnTick`, no dedicated delay queue)
 
 ---
 
@@ -219,7 +225,7 @@
 
 * [x] Exception type dispatch (`handleException()`: ecall/breakpoint resume, others panic)
 * [x] Interrupt type dispatch (`handleInterrupt()`: timer / software / external)
-* [ ] trap → scheduler path (timer software)
+* [x] trap → scheduler path (timer software) (`RequestResched` + `ReschedHook` at trap exit)
 
 ### 5.3 异常处理
 
@@ -265,8 +271,8 @@
 ### 7.2 Tick 模块
 
 * [x] tick++ (`Kernel::OnTimerTick()` → `TickCount_`, registered via `SupervisorTrap::SetTickHandler`)
-* [ ] Wake delayed tasks
-* [ ] Notify scheduler (pend_schedule)
+* [x] Wake delayed tasks (`Scheduler::OnTick` wakes expired `wakeTick_`)
+* [x] Notify scheduler (pend_schedule) (`Scheduler::ReschedHook` via `RequestResched`)
 
 ### 7.3 高级
 
@@ -280,19 +286,19 @@
 
 ### 8.1 Tick 驱动调度
 
-* [ ] tick 中断触发调度
-* [ ] 当前任务时间片耗尽 → yield
-* [ ] 最高优先级任务立即运行
+* [x] tick 中断触发调度 (`Kernel::OnTimerTick` → `Scheduler::OnTick`)
+* [x] 当前任务时间片耗尽 → yield (round-robin at same priority, `S_DEFAULT_SLICE`)
+* [x] 最高优先级任务立即运行 (strict priority, deferred reschedule at trap exit)
 
 ### 8.2 优先级调度器
 
-* [ ] bitmap 查找最高优先级任务
-* [ ] O(1) 调度
-* [ ] 多队列结构
+* [x] bitmap 查找最高优先级任务 (`std::countr_zero` on ready bitmap)
+* [x] O(1) 调度
+* [x] 多队列结构 (32 priority FIFO levels)
 
 ### 8.3 中断嵌套与调度
 
-* [ ] 中断退出时检查是否需要调度
+* [x] 中断退出时检查是否需要调度 (`reschedPending_` checked at trap exit)
 * [ ] 实现 nested interrupt depth
 
 ---
