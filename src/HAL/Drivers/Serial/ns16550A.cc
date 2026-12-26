@@ -2,8 +2,10 @@
 #include "Device/Console.hpp"
 #include "Drivers/Serial/ns16550A.hh"
 
+namespace drv {
+
 NS16550A::NS16550A(uintptr_t base, uint16_t irq)
-    : Serial(irq),
+    : dev::Serial(irq),
       Regs_(std::launder(reinterpret_cast<ns16x50::Regs *>(base))),
       PhysAddr_(base)
 {
@@ -209,10 +211,10 @@ void NS16550A::HandleIRQ()
         }
         break;
     case IIR::ID_RLS:
-        (void)Regs_->lsr_.Read();
+        std::ignore= Regs_->lsr_.Read();
         break;
     case IIR::ID_MS:
-        (void)Regs_->msr_.Read();
+        std::ignore= Regs_->msr_.Read();
         break;
     case IIR::ID_THRE:
         handleThre();
@@ -270,3 +272,5 @@ bool NS16550A::isTxEmpty() const { return (Regs_->lsr_.Read() & ns16x50::LSR::TH
 ns16x50::Regs *NS16550A::Regs() const { return Regs_; }
 
 static_assert(cep::SerialDevice<NS16550A>);
+
+} // namespace drv

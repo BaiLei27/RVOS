@@ -2,6 +2,8 @@
 
 #include "MMIO/MMIO.hpp"
 
+namespace drv {
+
 Aplic::Aplic(const dts::Node &node): Base_(node.base_) { }
 
 uintptr_t Aplic::regAddr(uint32_t off) const
@@ -58,7 +60,7 @@ void Aplic::Enable(uint32_t hart, uint16_t irq, uint32_t priority)
 
 void Aplic::Disable(uint32_t hart, uint16_t irq)
 {
-    // (void)hart;
+    // hart;
     if(0U == irq || irq > MaxIRQ_) {
         return;
     }
@@ -73,9 +75,11 @@ uint32_t Aplic::Claim(uint32_t hart)
 
 void Aplic::Complete(uint32_t hart, uint16_t irq)
 {
-    // (void)hart;
-    // (void)irq;
-    // Direct-mode APLIC completes on CLAIMI read.
+    // hart;
+    // irq;
+    //  Direct-mode APLIC completes on CLAIMI read.
 }
 
 uint32_t Aplic::MaxIRQ() const { return MaxIRQ_; }
+
+} // namespace drv

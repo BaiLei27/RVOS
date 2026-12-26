@@ -6,7 +6,7 @@
             "type": "shell",
             "command": "./scripts/shell/qemu_run.sh",
             "args": [
-                "build-x86_64/src/Kernel/RVOS",
+                "build-x86_64/src/Kernel/RVOS++",
                 "-S",
                 "-s"
             ],

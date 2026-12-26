@@ -11,7 +11,7 @@ __flash_size = 64M;
 __ram        = 0x84200000;
 __ram_size   = 256M;
 
-__stack_size    = 16k;
+__stack_size    = 1M;
 __heap_size_min = 16M;
 
 INCLUDE picolibcpp.ld

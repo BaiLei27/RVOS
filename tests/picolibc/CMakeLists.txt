@@ -23,7 +23,7 @@ if(RVTEST_SUPPORT_RV64)
     AddRISCVTst(picolibc_tst_c64
         SOURCES hw.c
         MARCH rv64gc
-        ABI lp64d
+        ABI lp64
         CMODEL medany
     )
     target_compile_definitions(picolibc_tst_c64 PRIVATE RVTEST_EXPECT_XLEN=64)
@@ -31,7 +31,7 @@ if(RVTEST_SUPPORT_RV64)
     AddRISCVTst(picolibc_tst_cc64
         SOURCES hw.cc uart.cc
         MARCH rv64gc
-        ABI lp64d
+        ABI lp64
         CMODEL medany
     )
 else()

@@ -18,6 +18,8 @@
 #include <string_view>
 #include <utility>
 
+namespace dev {
+
 /// Character-device CRTP base: any driver that implements PutChar gets Puts.
 class Char {
 protected:
@@ -59,3 +61,5 @@ public:
 
     virtual void HandleIRQ() { }
 };
+
+} // namespace dev

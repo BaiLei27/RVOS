@@ -160,7 +160,7 @@ CXX="%{__cxx} %{optflags} -fno-stack-protector" \
     --disable-shared  \
     --enable-languages=c,c++,lto \
 %endif
-    --with-multilib-generator="rv32imafc-ilp32f--;rv32imafdc-ilp32d--;rv32gc-ilp32d--;rv32gcv-ilp32d--;rv64imafc-lp64f--;rv64imafdc-lp64d--;rv64gc-lp64d--;rv64gcv-lp64d--"
+    --with-multilib-generator="rv64imac-lp64--;rv64imafc-lp64--;rv64imafc-lp64f--;rv64imafdc-lp64--;rv64imafdc-lp64d--;rv64gc-lp64--;rv64gc-lp64d--;rv64gcv-lp64--;rv64gcv-lp64d--"
 
 %if %{bootstrap}
 make all-gcc all-target-libgcc %{?_smp_mflags}

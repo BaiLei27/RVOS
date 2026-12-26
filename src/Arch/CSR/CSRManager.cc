@@ -1,16 +1,6 @@
 #include "CSR/CSRManager.hh"
 
-#ifdef RVOS_BOOT_OPENSBI
-/**
- * DTB physical address from OpenSBI hand-off (a1). Not a mode flag — payload
- * only, same role as Linux early DT pointer.
- */
-extern "C" {
-    volatile uint64_t g_bootDtb= 0;
-}
-#endif
-
-namespace arch::csr {
+namespace csr {
 
 uint64_t Manager::ReadSStatus()
 {
@@ -181,4 +171,4 @@ void Manager::DisableTimerInterrupt()
     ClearBits<SReg::SIE>(static_cast<uint64_t>(SIe::STIE));
 }
 
-} // namespace arch::csr
+} // namespace csr

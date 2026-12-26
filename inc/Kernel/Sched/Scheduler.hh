@@ -39,7 +39,7 @@ public:
     using ISingleton<Scheduler>::ISingleton;
 
     /// Default same-priority quantum, in ticks. One tick keeps the previous RR cadence.
-    static constexpr uint32_t S_DEFAULT_SLICE= 1U;
+    static constexpr uint32_t S_DEFAULT_SLICE= 1;
 
 public:
     /**

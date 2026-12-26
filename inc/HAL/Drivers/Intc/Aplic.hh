@@ -15,6 +15,8 @@
 
 #include "Platform/DevTrees.hh"
 
+namespace drv {
+
 class Aplic {
 private:
     static constexpr uint32_t S_DOMAINCFG     = 0x0000U;
@@ -57,3 +59,5 @@ private:
     [[nodiscard]] uintptr_t regAddr(uint32_t off) const;
     [[nodiscard]] uintptr_t idcAddr(uint32_t hart, uint32_t off) const;
 };
+
+} // namespace drv

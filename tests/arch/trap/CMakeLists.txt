@@ -13,7 +13,7 @@ if(RVTEST_SUPPORT_RV64)
         SOURCES
             TrapSync.cc
         MARCH rv64gc
-        ABI lp64d
+        ABI lp64
         CMODEL medany
         INCLUDE_DIRS ${TrapTestInc}
         LINK_LIBS Arch HAL

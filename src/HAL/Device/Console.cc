@@ -55,7 +55,7 @@ void Console::SetPrompt(std::string_view prompt)
 {
     Prompt_= prompt;
     if(!Prompt_.empty()) {
-        (void)Printk(Prompt_);
+        Printk(Prompt_);
     }
 }
 
@@ -94,7 +94,7 @@ void Console::Intr(uint8_t raw)
         while(Ldisc_.Read().has_value()) {
         }
         if(!Prompt_.empty()) {
-            (void)Printk(Prompt_);
+            Printk(Prompt_);
         }
     }
 }
@@ -130,7 +130,7 @@ int Console::put(std::string_view text) const
 
 int Console::put(const char *pText) const
 {
-    if(nullptr == pText) {
+    if(!pText) {
         return 0;
     }
     return put(std::string_view { pText });
