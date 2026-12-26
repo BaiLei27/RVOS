@@ -31,4 +31,8 @@ private:
     [[noreturn]] static void supervisorMain();
     static void onTimerTick() noexcept; // callback type is void(*)() noexcept
     static void onUartIRQ() noexcept;   // callback type is void(*)() noexcept
+
+    // Demo kernel threads proving the scheduler (replaced by real work later).
+    static void demoTaskA();
+    static void demoTaskB();
 };

@@ -157,6 +157,20 @@ void Manager::DisableInterrupts()
     ClearBits<SReg::SSTATUS>(static_cast<uint64_t>(SStatus::SIE));
 }
 
+uint64_t Manager::SaveAndDisableInterrupts()
+{
+    uint64_t sstatus= 0;
+    __asm__ volatile("csrrci %0, sstatus, %1" : "=r"(sstatus) : "i"(static_cast<uint16_t>(SStatus::SIE)) : "memory");
+    return sstatus;
+}
+
+void Manager::RestoreInterrupts(uint64_t savedSstatus)
+{
+    if(0U != (savedSstatus & static_cast<uint64_t>(SStatus::SIE))) { // restore only SIE; other sstatus bits stay
+        SetBits<SReg::SSTATUS>(static_cast<uint64_t>(SStatus::SIE));
+    }
+}
+
 void Manager::EnableTimerInterrupt()
 {
     SetBits<SReg::SIE>(static_cast<uint64_t>(SIe::STIE));

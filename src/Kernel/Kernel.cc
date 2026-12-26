@@ -2,6 +2,7 @@
 #include "Device/Console.hpp"
 #include "Drivers/Intc/Plic.hh"
 #include "Kernel/Kernel.hh"
+#include "Kernel/Sched/Scheduler.hh"
 #include "Platform/Board.hh"
 #include "Trap/Trap.hh"
 
@@ -56,6 +57,7 @@ int Kernel::Run()
     arch::trap::SupervisorTrap::SetTickHandler(Kernel::onTimerTick);
     arch::trap::SupervisorTrap::SetIRQHandler(dts::board::Uart0().IRQ(),
                                               Kernel::onUartIRQ);
+    arch::trap::SupervisorTrap::SetReschedHook(Scheduler::ReschedHook); // trap exit hands control to the scheduler
     arch::trap::SupervisorTrap::Init();
 
     // Privilege path is compile-time (RVOS_BOOT_OPENSBI), not a runtime flag.
@@ -73,17 +75,38 @@ int Kernel::Run()
     arch::csr::Manager::Instance().EnableInterrupts();
     auto &cons= dev::Console::Instance();
     cons.Printk('\n', G_RVOS_BANNER, '\n');
-    cons.Printk("RVOS++: UART RX IRQ via ", intc.Name(), "\n");
+    cons.Printk("RVOS++: UART RX IRQ via ", intc.Name(), "\n"); // NOLINT
+
     cons.SetPrompt("rvos++> "); // first prompt; Intr reprints after each Enter
 
-    for(;;) {
-        __asm__ volatile("wfi" ::: "memory");
-    }
+    std::ignore= Scheduler::Instance().Create(Kernel::demoTaskA, 16, "demoA"); // demo threads round-robin on each tick
+    std::ignore= Scheduler::Instance().Create(Kernel::demoTaskB, 15, "demoB");
+
+    Scheduler::Instance().Start(); // hand the CPU to the scheduler; boot context is parked forever
+
+    __builtin_unreachable();
 }
 
 void Kernel::onTimerTick() noexcept
 {
     ++Kernel::Instance().TickCount_;
+    Scheduler::Instance().OnTick();
+}
+
+void Kernel::demoTaskA()
+{
+    for(uint32_t n= 0; n < 32; ++n) {
+        dev::Console::Instance().Printk("A", dev::DEC(n), '\n');
+        Scheduler::Instance().Sleep(1); // wake next tick; cadence follows the tick rate
+    }
+}
+
+void Kernel::demoTaskB()
+{
+    for(uint32_t n= 0; n < 16; ++n) {
+        dev::Console::Instance().Printk("B", dev::DEC(n), '\n');
+        Scheduler::Instance().Sleep(2); // offset from A so the interleave is visible
+    }
 }
 
 void Kernel::onUartIRQ() noexcept

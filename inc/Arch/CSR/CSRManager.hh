@@ -229,6 +229,10 @@ public:
     void EnableInterrupts();
     void DisableInterrupts();
 
+    /// Clear sstatus.SIE and return the previous state for RestoreInterrupts. Pairs into a nestable critical section (Zephyr irq_lock / xv6 push_off).
+    [[nodiscard]] static uint64_t SaveAndDisableInterrupts();
+    void RestoreInterrupts(uint64_t savedSstatus);
+
     /// enable / disable the S-mode timer interrupt (sie.STIE)
     void EnableTimerInterrupt();
     void DisableTimerInterrupt();
