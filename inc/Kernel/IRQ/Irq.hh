@@ -49,7 +49,7 @@ public:
     [[nodiscard]] static bool Request(uint16_t irq, handler_u pHandler, uint32_t priority= 1);
 
     /// Claim / dispatch / complete one external interrupt on `hart`.
-    static void Handle(uint32_t hart) noexcept;
+    static void Handle(uint16_t hart) noexcept;
 
     static bool HasHandler(uint16_t irq);
 

@@ -52,7 +52,7 @@ bool Registry::Request(uint16_t irq, handler_u pHandler, uint32_t priority)
     return Enable(irq, priority);
 }
 
-void Registry::Handle(uint32_t hart) noexcept
+void Registry::Handle(uint16_t hart) noexcept
 {
     auto &intc        = dts::board::ActiveIntc();
     const uint32_t IRQ= intc.Claim(hart);
