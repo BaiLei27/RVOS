@@ -40,6 +40,7 @@ struct Task {
     TaskState state_;              // lifecycle state
     uint8_t priority_ {};          // lower value == higher priority
     bool isPreemptible_ {};        // false == cooperative (no tick preemption)
+    void (*pEntry_)() {};          // thread entry; trampoline reads this instead of s0
 };
 
 /// Fixed TCB + stack pool. S_MAX_TASKS caps the thread count; each slot owns an S_STACK_BYTES stack.
@@ -86,6 +87,3 @@ public:
     /// Task at a pool slot index.
     Task &At(uint32_t slot);
 };
-
-/// First resume target of a fresh task: turn on interrupts and call Entry. Declared for the trampoline; never called from C++.
-extern "C" void task_trampoline();

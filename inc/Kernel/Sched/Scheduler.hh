@@ -92,4 +92,6 @@ private:
     [[nodiscard]] static bool isFromThread(uint64_t savedSstatus);
     static uint64_t lockIRQ();
     static void unlockIRQ(uint64_t savedSstatus);
+    static void startCurrent();
+    [[noreturn]] static void onThreadReturn();
 };

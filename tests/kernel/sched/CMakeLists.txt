@@ -13,7 +13,6 @@ set(SchedKernelSrc
     ${CMAKE_SOURCE_DIR}/src/Kernel/Sched/ReadyQueue.cc
     ${CMAKE_SOURCE_DIR}/src/Kernel/Sched/Scheduler.cc
     ${CMAKE_SOURCE_DIR}/src/Kernel/Sched/WaitQueue.cc
-    ${CMAKE_SOURCE_DIR}/src/Kernel/Sched/task_entry.S
 )
 
 if(RVTEST_SUPPORT_RV64)

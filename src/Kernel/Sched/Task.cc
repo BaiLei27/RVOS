@@ -1,7 +1,3 @@
-#include <cstdint>
-
-#include "Device/Console.hpp"
-#include "Kernel/Sched/Scheduler.hh"
 #include "Kernel/Sched/Task.hh"
 
 Task *TaskPool::Alloc()
@@ -73,11 +69,4 @@ void TaskPool::ReapDead()
 Task &TaskPool::At(uint32_t slot)
 {
     return Tasks_[slot];
-}
-
-extern "C" void task_on_return()
-{
-    dev::Console::Instance().Printk("SCHED: task entry returned, exiting\n"); // entry returned: report and exit
-    Scheduler::Instance().Exit();
-    __builtin_unreachable();
 }

@@ -68,11 +68,11 @@ Task *Scheduler::Create(void (*pEntry)(), uint8_t priority, std::string_view nam
     pTask->waitNext_     = nullptr;
     name.copy(pTask->name_.data(), name.size());
 
-    // Seed the context so the first arch_ctx_switch resumes at task_trampoline
-    // on this task's own stack, with s0 = pEntry (see task_entry.S).
+    // Seed the context so the first arch_ctx_switch resumes at startCurrent
+    // on this task's own stack. The entry lives on the TCB, not in s0.
+    pTask->pEntry_     = pEntry;
     pTask->context_    = sched::Context {};
-    pTask->context_.ra_= reinterpret_cast<uint64_t>(&task_trampoline);
-    pTask->context_.s0_= reinterpret_cast<uint64_t>(pEntry);
+    pTask->context_.ra_= reinterpret_cast<uint64_t>(Scheduler::startCurrent);
     pTask->context_.sp_= Pool_.StackTop(SLOT);
 
     // Same ready/preempt path as Unblock: a higher-priority task may run
@@ -358,6 +358,24 @@ void Scheduler::ReapDead()
     for(;;) {
         __asm__ volatile("wfi");
     }
+}
+
+void Scheduler::startCurrent()
+{
+
+    csr::Manager::Instance().EnableInterrupts(); // Fresh threads resume here from arch_ctx_switch with IRQs still off.
+
+    Task *pTask= Instance().Current();
+    if(pTask && pTask->pEntry_) {
+        pTask->pEntry_();
+    }
+    onThreadReturn();
+}
+
+[[noreturn]] void Scheduler::onThreadReturn()
+{
+    dev::Console::Instance().Printk("SCHED: task entry returned, exiting\n"); // entry returned: report and exit
+    Instance().Exit();
 }
 
 extern "C" void sched_idle_entry()

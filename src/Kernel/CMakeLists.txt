@@ -22,7 +22,6 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Sched/ReadyQueue.cc
     Sched/Scheduler.cc
     Sched/WaitQueue.cc
-    Sched/task_entry.S
 )
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
