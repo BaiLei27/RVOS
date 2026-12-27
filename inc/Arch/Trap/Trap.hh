@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 
 #include "Trap/TrapFrame.hh"
@@ -52,9 +53,9 @@ enum class InterruptCause : uint8_t {
 };
 
 /// Hook callback shapes. Plain function pointers on purpose: ISR-safe, no heap.
-using tickHandler_u= void (*)() noexcept;
-using irqHandler_u = void (*)() noexcept;
-using reschedHook_u= void (*)() noexcept;
+using tickHandler_u    = void (*)() noexcept;
+using externalIrqHook_u= void (*)(uint32_t hart) noexcept;
+using reschedHook_u    = void (*)() noexcept;
 
 /// One trap's CSR snapshot; lives on the interrupted stack for the call only.
 struct Context {
@@ -82,7 +83,7 @@ public:
     static void ArmUserScratch(HartScratch &scratch);
 
     static void SetTickHandler(tickHandler_u pHandler);
-    static void SetIRQHandler(uint16_t irq, irqHandler_u pHandler);
+    static void SetExternalIrqHook(externalIrqHook_u pHandler);
 
     /// Defer a reschedule to the next trap exit; safe to call from any handler.
     static void SetReschedHook(reschedHook_u pHandler);

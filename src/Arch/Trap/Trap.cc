@@ -16,7 +16,6 @@ namespace trap {
 
 namespace {
 
-    constexpr uint32_t G_MAX_IRQ  = 31;
     constexpr uint32_t G_MAX_HARTS= 8;
 
     /// Per-hart trap state; folded into one struct so new per-hart fields stay together.
@@ -26,7 +25,7 @@ namespace {
 
     tickHandler_u g_tickHandler {};
     reschedHook_u g_reschedHook {};
-    std::array<irqHandler_u, G_MAX_IRQ + 1> g_irqHandlers {};
+    externalIrqHook_u g_externalIrqHook {};
     std::array<HartTrapState, G_MAX_HARTS> g_hartState {};
 
     /// System console; board BindConsole() must run before traps print.
@@ -120,12 +119,9 @@ void SupervisorTrap::SetTickHandler(tickHandler_u pHandler)
     g_tickHandler= pHandler;
 }
 
-void SupervisorTrap::SetIRQHandler(uint16_t irq, irqHandler_u pHandler)
+void SupervisorTrap::SetExternalIrqHook(externalIrqHook_u pHandler)
 {
-    if(irq > G_MAX_IRQ) {
-        return;
-    }
-    g_irqHandlers[irq]= pHandler;
+    g_externalIrqHook= pHandler;
 }
 
 void SupervisorTrap::SetReschedHook(reschedHook_u pHandler)
@@ -192,18 +188,18 @@ void SupervisorTrap::OnTrap()
 
 void SupervisorTrap::handleExternal(const Context &ctx)
 {
-    auto &intc         = dts::board::ActiveIntc();
-    const uint32_t HART= ctx.hartId_;
-
-    const uint32_t IRQ= intc.Claim(HART);
-    if(0 == IRQ) return;
-
-    if(IRQ <= G_MAX_IRQ && g_irqHandlers[IRQ]) {
-        g_irqHandlers[IRQ]();
-    } else {
-        console().Printk("IRQ: unhandled ", intc.Name(), " irq=", dev::DEC(IRQ), '\n'); // NOLINT
+    if(g_externalIrqHook) {
+        g_externalIrqHook(ctx.hartId_);
+        return;
     }
 
+    auto &intc         = dts::board::ActiveIntc(); // No kernel IRQ registry yet: claim and complete so a stray SEI cannot storm.
+    const uint32_t HART= ctx.hartId_;
+    const uint32_t IRQ = intc.Claim(HART);
+    if(0 == IRQ) {
+        return;
+    }
+    console().Printk("IRQ: unhandled ", intc.Name(), " irq=", dev::DEC(IRQ), '\n'); // NOLINT
     intc.Complete(HART, IRQ);
 }
 

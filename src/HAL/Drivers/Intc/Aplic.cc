@@ -48,7 +48,7 @@ void Aplic::InitHart(uint32_t hart)
     mmio::Write(idcAddr(hart, S_IDC_IDELIVERY), 1U);
 }
 
-void Aplic::Enable(uint32_t hart, uint16_t irq, uint32_t priority)
+void Aplic::Enable(uint32_t hart, uint32_t irq, uint32_t priority)
 {
     if(0 == irq || irq > MaxIRQ_) {
         return;
@@ -58,7 +58,7 @@ void Aplic::Enable(uint32_t hart, uint16_t irq, uint32_t priority)
     mmio::SetBits(regAddr(S_SETIE_BASE) + 4 * (irq / 32), 1U << (irq % 32));
 }
 
-void Aplic::Disable(uint32_t hart, uint16_t irq)
+void Aplic::Disable(uint32_t hart, uint32_t irq)
 {
     // hart;
     if(0 == irq || irq > MaxIRQ_) {
@@ -73,7 +73,7 @@ uint32_t Aplic::Claim(uint32_t hart)
     return mmio::Read<uint32_t>(idcAddr(hart, S_IDC_CLAIMI)) >> S_IDC_TOPI_ID_SHIFT;
 }
 
-void Aplic::Complete(uint32_t hart, uint16_t irq)
+void Aplic::Complete(uint32_t hart, uint32_t irq)
 {
     // hart;
     // irq;

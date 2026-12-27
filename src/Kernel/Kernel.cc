@@ -1,6 +1,7 @@
 #include "CSR/CSRManager.hh"
 #include "Device/Console.hpp"
 #include "Drivers/Intc/Plic.hh"
+#include "Kernel/IRQ/Irq.hh"
 #include "Kernel/Kernel.hh"
 #include "Kernel/Sched/Scheduler.hh"
 #include "Platform/Board.hh"
@@ -55,7 +56,7 @@ int Kernel::Run()
     }
 
     trap::SupervisorTrap::SetTickHandler(Kernel::onTimerTick);
-    trap::SupervisorTrap::SetIRQHandler(dts::board::Uart0().IRQ(), Kernel::onUartIRQ);
+    trap::SupervisorTrap::SetExternalIrqHook(irq::Registry::Handle);
     trap::SupervisorTrap::SetReschedHook(Scheduler::ReschedHook); // trap exit hands control to the scheduler
     trap::SupervisorTrap::Init();
 
@@ -68,7 +69,12 @@ int Kernel::Run()
     auto hart = csr::Manager::CPUid();
     auto &intc= dts::board::ActiveIntc();
     intc.InitHart(hart);
-    intc.Enable(hart, dts::board::Uart0().IRQ());
+    if(!irq::Registry::Request(dts::board::Uart0().IRQ(), Kernel::onUartIRQ)) {
+        dev::Console::Instance().Printk("RVOS++: PANIC: UART IRQ request failed\n");
+        for(;;) {
+            __asm__ volatile("wfi");
+        }
+    }
     dts::board::Uart0().EnableRxIRQ();
 
     csr::Manager::Instance().EnableInterrupts();

@@ -12,6 +12,9 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${incBase}/Kernel/Kernel.hh
     Kernel.cc
 
+    ${incBase}/Kernel/IRQ/Irq.hh
+    IRQ/Irq.cc
+
     Init/init.cc
 
     ${incBase}/Kernel/Sched/Task.hh

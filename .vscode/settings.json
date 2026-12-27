@@ -3,7 +3,7 @@
         "--all-scopes-completion",
         "--completion-style=detailed",
         // "--compile-commands-dir=build",
-        "--compile-commands-dir=build-${env:ARCH}",
+        "--compile-commands-dir=build-${env:arch}",
         "--fallback-style=WebKit",
         "--function-arg-placeholders=false",
         "--header-insertion=never",

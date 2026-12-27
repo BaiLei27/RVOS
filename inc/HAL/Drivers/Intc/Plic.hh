@@ -30,7 +30,7 @@ private:
     static constexpr uint32_t S_CONTEXT_CLAIM      = 0x04;
 
     uintptr_t Base_ {};
-    uint32_t MaxIRQ_ { 31 };
+    uint32_t MaxIRQ_ { 95 }; // QEMU virt PLIC riscv,ndev
     bool HasInit_ {};
 
 public:
@@ -42,17 +42,17 @@ public:
     [[nodiscard]] static std::string_view Name();
 
     void InitHart(uint32_t hart);
-    void Enable(uint32_t hart, uint16_t irq, uint32_t priority= 1);
-    void Disable(uint32_t hart, uint16_t irq);
+    void Enable(uint32_t hart, uint32_t irq, uint32_t priority= 1);
+    void Disable(uint32_t hart, uint32_t irq);
     [[nodiscard]] uint32_t Claim(uint32_t hart);
-    void Complete(uint32_t hart, uint16_t irq);
+    void Complete(uint32_t hart, uint32_t irq);
 
     [[nodiscard]] uint32_t MaxIRQ() const;
 
 private:
     [[nodiscard]] static uint32_t sContext(uint32_t hart);
     [[nodiscard]] uintptr_t priorityAddr(uint16_t irq) const;
-    [[nodiscard]] uintptr_t enableAddr(uint32_t hart, uint16_t irq) const;
+    [[nodiscard]] uintptr_t enableAddr(uint32_t hart, uint32_t irq) const;
     [[nodiscard]] uintptr_t thresholdAddr(uint32_t hart) const;
     [[nodiscard]] uintptr_t claimAddr(uint32_t hart) const;
 };

@@ -41,7 +41,7 @@ uintptr_t Plic::priorityAddr(uint16_t irq) const
     return Base_ + S_PRIORITY_BASE + S_PRIORITY_PER_ID * irq;
 }
 
-uintptr_t Plic::enableAddr(uint32_t hart, uint16_t irq) const
+uintptr_t Plic::enableAddr(uint32_t hart, uint32_t irq) const
 {
     const uint32_t CTX= sContext(hart);
     return Base_ + S_CONTEXT_ENABLE_BASE + S_CONTEXT_ENABLE_SIZE * CTX + 4 * (irq / 32);
@@ -62,7 +62,7 @@ void Plic::InitHart(uint32_t hart)
     mmio::Write(thresholdAddr(hart), 0U);
 }
 
-void Plic::Enable(uint32_t hart, uint16_t irq, uint32_t priority)
+void Plic::Enable(uint32_t hart, uint32_t irq, uint32_t priority)
 {
     if(0 == irq || irq > MaxIRQ_) {
         return;
@@ -71,7 +71,7 @@ void Plic::Enable(uint32_t hart, uint16_t irq, uint32_t priority)
     mmio::SetBits(enableAddr(hart, irq), 1U << (irq % 32));
 }
 
-void Plic::Disable(uint32_t hart, uint16_t irq)
+void Plic::Disable(uint32_t hart, uint32_t irq)
 {
     if(0 == irq || irq > MaxIRQ_) {
         return;
@@ -84,9 +84,9 @@ uint32_t Plic::Claim(uint32_t hart)
     return mmio::Read<uint32_t>(claimAddr(hart));
 }
 
-void Plic::Complete(uint32_t hart, uint16_t irq)
+void Plic::Complete(uint32_t hart, uint32_t irq)
 {
-    mmio::Write<uint32_t>(claimAddr(hart), irq); // PLIC claim/complete is a 32-bit register
+    mmio::Write(claimAddr(hart), irq); // PLIC claim/complete is a 32-bit register
 }
 
 uint32_t Plic::MaxIRQ() const { return MaxIRQ_; }

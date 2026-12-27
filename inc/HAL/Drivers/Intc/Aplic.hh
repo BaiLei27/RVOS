@@ -36,7 +36,7 @@ private:
     static constexpr uint32_t S_TARGET_HART_SHIFT= 18;
 
     uintptr_t Base_ {};
-    uint32_t MaxIRQ_ { 31 };
+    uint32_t MaxIRQ_ { 95 }; // match QEMU virt PLIC source count
     bool HasInit_ {};
 
 public:
@@ -48,10 +48,10 @@ public:
     [[nodiscard]] static std::string_view Name();
 
     void InitHart(uint32_t hart);
-    void Enable(uint32_t hart, uint16_t irq, uint32_t priority= 1);
-    void Disable(uint32_t hart, uint16_t irq);
+    void Enable(uint32_t hart, uint32_t irq, uint32_t priority= 1);
+    void Disable(uint32_t hart, uint32_t irq);
     [[nodiscard]] uint32_t Claim(uint32_t hart);
-    void Complete(uint32_t hart, uint16_t irq);
+    void Complete(uint32_t hart, uint32_t irq);
 
     [[nodiscard]] uint32_t MaxIRQ() const;
 
