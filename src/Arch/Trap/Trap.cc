@@ -1,4 +1,3 @@
-#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -16,31 +15,18 @@ namespace trap {
 
 namespace {
 
-    constexpr uint32_t G_MAX_HARTS= 8;
-
-    /// Per-hart trap state; folded into one struct so new per-hart fields stay together.
-    struct HartTrapState {
-        bool isReschedPending_ {}; // set by RequestResched, consumed at trap exit
-    };
-
-    tickHandler_u g_tickHandler {};
-    reschedHook_u g_reschedHook {};
-    externalIrqHook_u g_externalIrqHook {};
-    std::array<HartTrapState, G_MAX_HARTS> g_hartState {};
-
     /// System console; board BindConsole() must run before traps print.
     const dev::Console &console()
     {
         return dev::Console::Instance();
     }
 
-    /// Hart index for per-hart state; out-of-range harts fold to slot 0.
-    size_t hartIndex(uint64_t hartId) noexcept
-    {
-        return hartId < G_MAX_HARTS ? hartId : 0;
-    }
-
 } // namespace
+
+size_t Handler::hartIndex(uint64_t hartId) noexcept
+{
+    return hartId < S_MAX_HARTS ? hartId : 0; // out-of-range harts fold to slot 0
+}
 
 bool Context::IsInterrupt() const
 {
@@ -57,7 +43,7 @@ uint64_t Context::Code() const
     return scause_ & 0x7FFF'FFFF'FFFF'FFFF;
 }
 
-std::string_view SupervisorTrap::ExceptionName(uint64_t eCode)
+std::string_view Handler::ExceptionName(uint64_t eCode)
 {
     switch(static_cast<SyncException>(eCode)) {
     case SyncException::INST_ADDR_MISALIGNED:  return "inst addr misaligned";
@@ -79,7 +65,7 @@ std::string_view SupervisorTrap::ExceptionName(uint64_t eCode)
     }
 }
 
-std::string_view SupervisorTrap::InterruptName(uint64_t eCode)
+std::string_view Handler::InterruptName(uint64_t eCode)
 {
     switch(static_cast<InterruptCause>(eCode)) {
     case InterruptCause::SUPERVISOR_SOFTWARE: return "supervisor software";
@@ -90,7 +76,7 @@ std::string_view SupervisorTrap::InterruptName(uint64_t eCode)
     }
 }
 
-Context SupervisorTrap::capture()
+Context Handler::capture()
 {
     auto &csrMgr= csr::Manager::Instance();
     return Context {
@@ -102,39 +88,29 @@ Context SupervisorTrap::capture()
     };
 }
 
-void SupervisorTrap::Init()
+void Handler::Init()
 {
     auto &csrMgr= csr::Manager::Instance();
     csrMgr.WriteSTvec(std::bit_cast<uint64_t>(&s_trap_vector_base));
     csrMgr.WriteSScratch(0); // S-mode: sscratch==0 (U-mode will ArmUserScratch)
 }
 
-void SupervisorTrap::ArmUserScratch(HartScratch &scratch)
+void Handler::ArmUserScratch(HartScratch &scratch)
 {
     csr::Manager::Instance().WriteSScratch(std::bit_cast<uint64_t>(&scratch));
 }
 
-void SupervisorTrap::SetTickHandler(tickHandler_u pHandler)
+void Handler::Register(const Hooks &hooks)
 {
-    g_tickHandler= pHandler;
+    g_Hooks= hooks;
 }
 
-void SupervisorTrap::SetExternalIrqHook(externalIrqHook_u pHandler)
+void Handler::RequestResched()
 {
-    g_externalIrqHook= pHandler;
+    g_IsReschedPending[hartIndex(csr::Manager::CPUid())]= true;
 }
 
-void SupervisorTrap::SetReschedHook(reschedHook_u pHandler)
-{
-    g_reschedHook= pHandler;
-}
-
-void SupervisorTrap::RequestResched()
-{
-    g_hartState[hartIndex(csr::Manager::CPUid())].isReschedPending_= true;
-}
-
-[[noreturn]] void SupervisorTrap::panic(const Context &ctx, const char *pMsg)
+[[noreturn]] void Handler::panic(const Context &ctx, const char *pMsg)
 {
     console().Printk("RVOS++: PANIC hart[",
                      dev::DEC(ctx.hartId_),
@@ -156,7 +132,7 @@ void SupervisorTrap::RequestResched()
     }
 }
 
-void SupervisorTrap::OnTrap()
+void Handler::OnTrap()
 {
     const Context CTX= capture(); // stack-local: a switch inside a handler keeps this frame intact
 
@@ -171,11 +147,11 @@ void SupervisorTrap::OnTrap()
         returnEpc= handleException(CTX);
     }
 
-    HartTrapState &hart= g_hartState[hartIndex(CTX.hartId_)];
-    if(hart.isReschedPending_) { // honour a deferred reschedule after sepc is settled
-        hart.isReschedPending_= false;
-        if(g_reschedHook) {
-            g_reschedHook(); // may switch away and back; CTX stays on this stack
+    const size_t HART_IDX= hartIndex(CTX.hartId_);
+    if(g_IsReschedPending[HART_IDX]) { // honour a deferred reschedule after sepc is settled
+        g_IsReschedPending[HART_IDX]= false;
+        if(g_Hooks.resched_) {
+            g_Hooks.resched_(); // may switch away and back; CTX stays on this stack
         }
     }
 
@@ -186,10 +162,10 @@ void SupervisorTrap::OnTrap()
     csrMgr.WriteSStatus(CTX.sstatus_);
 }
 
-void SupervisorTrap::handleExternal(const Context &ctx)
+void Handler::handleExternal(const Context &ctx)
 {
-    if(g_externalIrqHook) {
-        g_externalIrqHook(ctx.hartId_);
+    if(g_Hooks.externalIRQ_) {
+        g_Hooks.externalIRQ_(static_cast<uint16_t>(ctx.hartId_));
         return;
     }
 
@@ -203,14 +179,14 @@ void SupervisorTrap::handleExternal(const Context &ctx)
     intc.Complete(HART, IRQ);
 }
 
-void SupervisorTrap::handleInterrupt(const Context &ctx)
+void Handler::handleInterrupt(const Context &ctx)
 {
     switch(static_cast<InterruptCause>(ctx.Code())) {
     case InterruptCause::SUPERVISOR_SOFTWARE: console().Printk("IRQ: ", InterruptName(ctx.Code()), " hart=", dev::DEC(ctx.hartId_), '\n'); break;
     case InterruptCause::SUPERVISOR_TIMER:    {
         csr::Manager::Instance().SetStimecmpIntervalTicks();
-        if(g_tickHandler) {
-            g_tickHandler();
+        if(g_Hooks.tick_) {
+            g_Hooks.tick_();
         }
     } break;
     case InterruptCause::SUPERVISOR_EXTERNAL: handleExternal(ctx); break;
@@ -219,7 +195,7 @@ void SupervisorTrap::handleInterrupt(const Context &ctx)
     }
 }
 
-uint64_t SupervisorTrap::handleException(const Context &ctx)
+uint64_t Handler::handleException(const Context &ctx)
 {
     switch(static_cast<SyncException>(ctx.Code())) {
     case SyncException::BREAKPOINT: {
@@ -251,7 +227,7 @@ uint64_t SupervisorTrap::handleException(const Context &ctx)
 
 extern "C" void s_trap_handler()
 {
-    trap::SupervisorTrap::OnTrap();
+    trap::Handler::OnTrap();
 }
 
 extern "C" void s_trap_from_user(trap::HartScratch *pScratch)

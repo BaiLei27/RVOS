@@ -214,7 +214,7 @@ void Scheduler::OnTick()
     }
 
     if(PCurrent_ && isPreemptNeeded(*PCurrent_)) { // defer reschedule to trap exit when policy demands it
-        trap::SupervisorTrap::RequestResched();
+        trap::Handler::RequestResched();
     }
     checkStacks();
     unlockIRQ(SAVED);
@@ -280,7 +280,7 @@ void Scheduler::readyAndMaybeSwitch(Task &task, uint64_t savedSstatus)
         return;
     }
 
-    trap::SupervisorTrap::RequestResched();
+    trap::Handler::RequestResched();
 }
 
 void Scheduler::Unblock(Task &task)
@@ -334,7 +334,7 @@ void Scheduler::WakeAll(WaitQueue &queue)
             }
             schedule();
         } else {
-            trap::SupervisorTrap::RequestResched();
+            trap::Handler::RequestResched();
         }
     }
     unlockIRQ(SAVED);

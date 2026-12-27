@@ -334,9 +334,11 @@ int main()
         return -1;
     }
 
-    trap::SupervisorTrap::SetTickHandler(onTick);
-    trap::SupervisorTrap::SetReschedHook(Scheduler::ReschedHook);
-    trap::SupervisorTrap::Init();
+    trap::Handler::Register({
+        .tick_   = onTick,
+        .resched_= Scheduler::ReschedHook,
+    });
+    trap::Handler::Init();
 
     csr::Manager::Instance().StartSupervisorMode(schedTestMain);
     return 0;

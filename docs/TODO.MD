@@ -96,7 +96,7 @@
 >
 > **Done**
 > * Boot: picolibc link/startup (text/data/bss/stack/heap) + UART early print
-> * S-mode Trap: direct-mode stvec entry (`trap_entry.S`), dispatch (exception/interrupt), `SetTickHandler()` / `SetExternalIrqHook()` hooks, stack-local trap context, per-hart reschedule flag, U-mode sscratch frame layout
+> * S-mode Trap: direct-mode stvec entry (`trap_entry.S`), dispatch (exception/interrupt), `Register()` hooks, stack-local trap context, per-hart reschedule flag, U-mode sscratch frame layout
 > * Interrupt/Timer: SSTC `stimecmp` timer + `sstatus/sie` interrupt toggles (`csr::Manager`), typed CSR enums + single-instruction templates, nestable interrupt save/restore critical section
 > * HAL/Interrupt: PLIC / APLIC / CLINT drivers (`namespace drv`), device-tree node tables (`DevTrees`/`NodeTable`), board contract (`Board.hh`), compile-time board selection (`-DRVOS_BOARD`)
 > * HAL/Console: `dev::Console` singleton over a type-erased `Handle` backend, `LineDiscipline` (backspace/kill-line), variadic `Printk` with `HEX`/`DEC`; prompt `rvos++> ` only echoes, no command parser
@@ -218,7 +218,7 @@ This is a core kernel capability:
 
 * [x] Save registers (`trap_entry.S`: caller-saved + gp/tp, direct-mode stvec)
 * [ ] Switch to a kernel stack (if used)
-* [x] Jump to the C trap handler (`s_trap_handler` → `SupervisorTrap::OnTrap()`)
+* [x] Jump to the C trap handler (`s_trap_handler` → `Handler::OnTrap()`)
 
 ### 5.2 Trap dispatch
 
@@ -269,7 +269,7 @@ This is a core kernel capability:
 
 ### 7.2 Tick module
 
-* [x] tick++ (`Kernel::onTimerTick()` → `TickCount_`, registered via `SupervisorTrap::SetTickHandler`)
+* [x] tick++ (`Kernel::onTimerTick()` → `TickCount_`, registered via `Handler::Register`)
 * [x] Wake delayed tasks (`Scheduler::OnTick` wakes expired `wakeTick_`)
 * [x] Notify the scheduler (pend_schedule) (`Scheduler::ReschedHook` via `RequestResched`)
 

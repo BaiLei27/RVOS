@@ -55,10 +55,12 @@ int Kernel::Run()
         return -1;
     }
 
-    trap::SupervisorTrap::SetTickHandler(Kernel::onTimerTick);
-    trap::SupervisorTrap::SetExternalIrqHook(irq::Registry::Handle);
-    trap::SupervisorTrap::SetReschedHook(Scheduler::ReschedHook); // trap exit hands control to the scheduler
-    trap::SupervisorTrap::Init();
+    trap::Handler::Register({
+        .tick_       = Kernel::onTimerTick,
+        .externalIRQ_= irq::Registry::Handle,
+        .resched_    = Scheduler::ReschedHook, // trap exit hands control to the scheduler
+    });
+    trap::Handler::Init();
 
     // Privilege path is compile-time (RVOS_BOOT_OPENSBI), not a runtime flag.
     csr::Manager::Instance().StartSupervisorMode(Kernel::supervisorMain);

@@ -121,8 +121,8 @@ picolibc `_start` (M-mode: disable interrupts, init sp, copy .data, zero .bss)
   └─> main()                          src/Kernel/Init/init.cc
         └─> Kernel::Instance().Run()  src/Kernel/Kernel.cc
               │ 1. init(): boardInit() -> BindIntc() + BindConsole() -> Printk ready
-              │ 2. register tick / external-IRQ / resched hooks on SupervisorTrap
-              │ 3. SupervisorTrap::Init()        // stvec = vector base, sscratch = 0
+              │ 2. register tick / external-IRQ / resched hooks on Handler
+              │ 3. Handler::Init()        // stvec = vector base, sscratch = 0
               │ 4. csr::Manager::StartSupervisorMode(supervisorMain)
               │       M-mode: MPP=S, MEPC=entry, paging off (SATP=0),
               │       delegate medeleg/mideleg=ALL, SIE(SEIE|STIE),
@@ -161,7 +161,7 @@ creates the demo kernel threads and hands the CPU to the scheduler.
 | ---- | ---- |
 | `int Run()` | Entry: init → register hooks → install trap vector → `StartSupervisorMode`, then starts the scheduler |
 | `supervisorMain()` (static) | S-mode entry: INTC hart init, `irq::Registry::Request` UART, UART RX IRQ, banner, demo threads, scheduler |
-| `onTimerTick()` / `onUartIRQ()` (static, `noexcept`) | Tick callback on `SupervisorTrap`; UART IRQ callback on `irq::Registry` |
+| `onTimerTick()` / `onUartIRQ()` (static, `noexcept`) | Tick callback on `Handler`; UART IRQ callback on `irq::Registry` |
 
 External device IRQs are registered through `irq::Registry` (`inc/Kernel/IRQ/Irq.hh`): `Request(irq, handler)` stores the callback and unmasks the line on the current hart. Adding a device is register + device-side IRQ enable; Trap only forwards `scause` supervisor-external to `Handle()`.
 
@@ -195,12 +195,12 @@ Sstc periodic timer arming.
 | `ReadTime()` | Read the `time` CSR |
 | `CPUid()` / `MHartId()` | Hart id from `tp` (do not read `mhartid` from S-mode) |
 
-### 4.3 Arch/Trap — `trap::SupervisorTrap`
+### 4.3 Arch/Trap — `trap::Handler`
 
-Stateless S-mode trap subsystem: installs the trap vector, captures a per-trap CSR snapshot on the
+S-mode trap path: installs the trap vector, captures a per-trap CSR snapshot on the
 interrupted stack (never a shared member, since a task may switch away inside a handler), dispatches
 interrupts and exceptions, and holds the hook registry (tick handler, external-IRQ hook, reschedule hook)
-plus a per-hart reschedule flag. External interrupts are handed to `irq::Registry::Handle`, which
+plus a per-hart reschedule flag in private static members. External interrupts are handed to `irq::Registry::Handle`, which
 claims from the board INTC, runs the registered handler and completes the IRQ. Exceptions either
 advance past breakpoint/ecall or panic.
 The assembly entry saves caller-saved registers, calls the C handler and restores on `sret`;
@@ -210,13 +210,12 @@ U-mode entries use the `sscratch` swap and land in a placeholder panic path.
 | ---- | ---- |
 | `Init()` | Install stvec (direct mode) and clear `sscratch`; call before enabling IRQs |
 | `OnTrap()` | C-level trap entry: capture snapshot, dispatch interrupt/exception, run resched hook at exit |
-| `SetTickHandler(handler)` | Register the timer tick callback (`void(*)() noexcept`) |
-| `SetExternalIrqHook(handler)` | Register the external-IRQ dispatcher (`void(*)(uint32_t hart) noexcept`) |
-| `SetReschedHook(handler)` / `RequestResched()` | Register / defer the reschedule at next trap exit |
+| `Register(hooks)` | Register tick, external-IRQ and reschedule callbacks in one `trap::Hooks` table |
+| `RequestResched()` | Defer the reschedule at next trap exit |
 | `ArmUserScratch(scratch)` | U-mode sscratch protocol |
 | `ExceptionName(code)` / `InterruptName(code)` | Cause code → name |
 
-Hook shapes are plain `void(*)() noexcept` function pointers. The per-trap snapshot type is `trap::Context`.
+Hook shapes are plain function pointers (`tick` / `resched`: `void(*)() noexcept`; external IRQ: `void(*)(uint16_t hart) noexcept`). The per-trap snapshot type is `trap::Context`.
 
 ### 4.4 Arch/Ctx — context switch
 
@@ -419,7 +418,7 @@ RV32 picolibc smoke tests stay on the picolibc / `-bios none` path.
 
 ```
 SSTC timer expires (sie.STIE=1 and sstatus.SIE=1)
-  └─> trap entry -> SupervisorTrap::OnTrap()
+  └─> trap entry -> Handler::OnTrap()
         ├─ capture stack-local trap context
         ├─ handleInterrupt(SUPERVISOR_TIMER)
         │     ├─ re-arm next period (stimecmp)
@@ -478,7 +477,7 @@ scheduler picks next task (interrupts masked)
 
 - No MMU / user processes: tasks are kernel threads sharing one address space; the U-mode trap path is a placeholder panic.
 - No dynamic memory allocator (only stack/heap regions from the linker script); tasks and stacks come from fixed static pools (`TaskPool`: 16 slots, 4KB each, no heap).
-- Single-core focus: per-hart trap state (`g_hartState`) exists, but tick/IRQ/resched hooks and the scheduler are module-level globals.
+- Single-core focus: per-hart reschedule flags (`g_IsReschedPending`) exist, but tick/IRQ/resched hooks and the scheduler are module-level statics.
 - No nested interrupt depth accounting; only a nestable SIE save/restore critical section (`SaveAndDisableInterrupts` / `RestoreInterrupts`).
 - External IRQs go through `irq::Registry` (`Register` / `Request` / `Enable` / `Disable`); only UART0 is requested at boot.
 - Legacy skeletons remain: `ISerial.hh` (includes a non-existent `Device/IChar.hh`, dead code pending removal), `IBus.hh`, `BusCep.hh`.

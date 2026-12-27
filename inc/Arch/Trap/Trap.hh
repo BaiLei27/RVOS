@@ -16,7 +16,8 @@
  */
 #pragma once
 
-#include <cstdint>
+#include <array>
+#include <cstddef>
 #include <string_view>
 
 #include "Trap/TrapFrame.hh"
@@ -52,10 +53,13 @@ enum class InterruptCause : uint8_t {
     COUNTER_OVERFLOW   = 13,
 };
 
-/// Hook callback shapes. Plain function pointers on purpose: ISR-safe, no heap.
-using tickHandler_u    = void (*)() noexcept;
-using externalIrqHook_u= void (*)(uint32_t hart) noexcept;
-using reschedHook_u    = void (*)() noexcept;
+/// One-shot hook table registered before traps are enabled.
+/// Plain function pointers on purpose: ISR-safe, no heap.
+struct Hooks {
+    void (*tick_)() noexcept {};
+    void (*externalIRQ_)(uint16_t hart) noexcept {}; // hart: RISC-V hardware thread id
+    void (*resched_)() noexcept {};
+};
 
 /// One trap's CSR snapshot; lives on the interrupted stack for the call only.
 struct Context {
@@ -70,8 +74,14 @@ struct Context {
     uint64_t Code() const;
 };
 
-/// Stateless S-mode trap subsystem: vector install, dispatch and hook registry.
-class SupervisorTrap {
+/// S-mode trap path: vector install, dispatch and hook registry.
+/// Shared state lives in private static members; each trap's Context stays on the stack.
+class Handler {
+private:
+    static constexpr uint32_t S_MAX_HARTS= 8;
+
+    static inline Hooks g_Hooks {};
+    static inline std::array<bool, S_MAX_HARTS> g_IsReschedPending {}; // per-hart; RequestResched / OnTrap own the flag
 public:
     /// Install stvec (direct mode) and clear sscratch; call before enabling IRQs.
     static void Init();
@@ -82,11 +92,10 @@ public:
     /// sscratch protocol: 0 while in S-mode, &HartScratch before sret to U-mode.
     static void ArmUserScratch(HartScratch &scratch);
 
-    static void SetTickHandler(tickHandler_u pHandler);
-    static void SetExternalIrqHook(externalIrqHook_u pHandler);
+    /// Replace the hook table. Call once before Init(); omitted fields stay empty.
+    static void Register(const Hooks &hooks);
 
     /// Defer a reschedule to the next trap exit; safe to call from any handler.
-    static void SetReschedHook(reschedHook_u pHandler);
     static void RequestResched();
 
     [[nodiscard]] static std::string_view ExceptionName(uint64_t eCode);
@@ -98,6 +107,7 @@ private:
     static uint64_t handleException(const Context &ctx);
     static void handleExternal(const Context &ctx);
     [[noreturn]] static void panic(const Context &ctx, const char *pMsg);
+    static size_t hartIndex(uint64_t hartId) noexcept;
 };
 
 } // namespace trap

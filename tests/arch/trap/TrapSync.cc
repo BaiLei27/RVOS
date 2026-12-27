@@ -173,18 +173,18 @@ bool SyncTrapTest::runOne(const Case &tc)
             || static_cast<uint64_t>(*tc.expect_) == CODE;
 
     std::println("[{}] {} scause={} ({}) sepc=0x{:x} stval=0x{:x}",
-                 tc.label_,                                 // string_view safe, no null-term risk
-                 isOk ? "OK" : "FAIL",                      // const char* literals are fine
-                 CODE,                                      // decimal integer
-                 trap::SupervisorTrap::ExceptionName(CODE), // returns string_view, safe
-                 SEPC,                                      // hex with 0x prefix
-                 STVAL);                                    // hex with 0x prefix
+                 tc.label_,                          // string_view safe, no null-term risk
+                 isOk ? "OK" : "FAIL",               // const char* literals are fine
+                 CODE,                               // decimal integer
+                 trap::Handler::ExceptionName(CODE), // returns string_view, safe
+                 SEPC,                               // hex with 0x prefix
+                 STVAL);                             // hex with 0x prefix
 
     if(tc.expect_.has_value() && !isOk) {
         auto expected= static_cast<uint64_t>(*tc.expect_); // extract once, avoid repeated cast
         std::println("  -> expected scause={} ({})",
-                     expected,                                       // decimal integer
-                     trap::SupervisorTrap::ExceptionName(expected)); // string_view safe
+                     expected,                                // decimal integer
+                     trap::Handler::ExceptionName(expected)); // string_view safe
     }
     return isOk;
 }
@@ -281,7 +281,7 @@ int main()
     csr::Manager::Instance().StartSupervisorMode([] {
         if(csr::Manager::CPUid() == 0) {
             installTrapSyncVector();
-            std::println("Hello, RVOS SupervisorTrap");
+            std::println("Hello, RVOS Handler");
             trap::SyncTrapTest::RunAll();
             trap::g_started= 1;
             std::exit(0); // RunAll() exits non-zero on failure.
